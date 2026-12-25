@@ -389,6 +389,27 @@ export default function AccountDetail() {
       }),
   });
 
+  const copyAdminExport = async () => {
+    try {
+      const response = await fetch(`/api/accounts/${id}/admin-export`, {
+        credentials: "include",
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to load account export.");
+      }
+      const exportText = `${data.games.join("\n")}\n\nAcc: ${data.steamUsername}\nPass: ${data.steamPassword}`;
+      await navigator.clipboard.writeText(exportText);
+      toast({ title: "Account details copied" });
+    } catch (error) {
+      toast({
+        title: "Export failed",
+        description: error instanceof Error ? error.message : "Failed to copy account details.",
+        variant: "destructive",
+      });
+    }
+  };
+
   const reportMutation = useMutation({
     mutationFn: () => {
       setReportError("");
@@ -1090,23 +1111,36 @@ export default function AccountDetail() {
                             return null;
                           })()}
                         </div>
-                        {((user as any).isAdmin ||
-                          (user as any).isModerator) && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={checkHealthMutation.isPending}
-                            onClick={() => checkHealthMutation.mutate()}
-                            className="h-7 px-2 gap-1.5 text-[10px] sm:text-xs border-primary/30 text-primary hover:bg-primary/10"
-                          >
-                            <RefreshCw
-                              className={`h-3 w-3 ${checkHealthMutation.isPending ? "animate-spin" : ""}`}
-                            />
-                            {checkHealthMutation.isPending
-                              ? "Checking…"
-                              : "Check"}
-                          </Button>
-                        )}
+                        <div className="flex items-center gap-2">
+                          {((user as any).isAdmin ||
+                            (user as any).isModerator) && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={checkHealthMutation.isPending}
+                              onClick={() => checkHealthMutation.mutate()}
+                              className="h-7 px-2 gap-1.5 text-[10px] sm:text-xs border-primary/30 text-primary hover:bg-primary/10"
+                            >
+                              <RefreshCw
+                                className={`h-3 w-3 ${checkHealthMutation.isPending ? "animate-spin" : ""}`}
+                              />
+                              {checkHealthMutation.isPending
+                                ? "Checking…"
+                                : "Check"}
+                            </Button>
+                          )}
+                          {(user as any).isAdmin && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={copyAdminExport}
+                              className="h-7 px-2 gap-1.5 text-[10px] sm:text-xs"
+                            >
+                              <Copy className="h-3 w-3" />
+                              Copy Export
+                            </Button>
+                          )}
+                        </div>
                       </div>
                     )}
                 </div>

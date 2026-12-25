@@ -3,7 +3,7 @@ import express from "express";
 import { db, accountsTable, usersTable, likesTable, accountVotesTable, commentsTable, accountClaimsTable } from "@workspace/db";
 import { eq, desc, asc, and, sql, inArray, isNull } from "drizzle-orm";
 import { CreateAccountBody } from "@workspace/api-zod";
-import { requireAuth, requireModOrAdmin } from "../middlewares/auth";
+import { requireAuth, requireAdmin, requireModOrAdmin } from "../middlewares/auth";
 import { checkSteamCredentials } from "../lib/steamChecker";
 import { filterContent } from "../lib/contentFilter";
 import { getSetting } from "../lib/settings";
@@ -395,6 +395,27 @@ router.get("/:accountId", async (req, res) => {
     posterBadgeIconUrl: isPremiumActive2 ? account.posterBadgeIconUrl : null,
     posterBadgeIconLink: isPremiumActive2 ? account.posterBadgeIconLink : null,
   });
+});
+
+router.get("/:accountId/admin-export", requireAdmin, async (req, res) => {
+  const accountId = parseInt(req.params.accountId, 10);
+  const [account] = await db
+    .select({
+      games: accountsTable.games,
+      steamUsername: accountsTable.steamUsername,
+      steamPassword: accountsTable.steamPassword,
+    })
+    .from(accountsTable)
+    .where(and(eq(accountsTable.id, accountId), isNull(accountsTable.deletedAt)))
+    .limit(1);
+
+  if (!account) {
+    res.status(404).json({ error: "Account not found" });
+    return;
+  }
+
+  res.set("Cache-Control", "private, no-store");
+  res.json(account);
 });
 
 // Edit account (owner / admin / mod)

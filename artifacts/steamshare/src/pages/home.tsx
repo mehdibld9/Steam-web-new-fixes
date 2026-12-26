@@ -28,6 +28,41 @@ async function fetchTicker() {
   return res.json() as Promise<{ enabled: boolean; icon: string; text: string; linkLabel: string; linkUrl: string }>;
 }
 
+function renderAnnouncementMarkdown(text: string): string {
+  const entities: Record<string, string> = {
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    "\"": "&quot;",
+    "'": "&#39;",
+  };
+  const links: string[] = [];
+  let rendered = text.replace(/[&<>"']/g, (char) => entities[char]);
+
+  rendered = rendered.replace(
+    /\[([^\]]+)\]\((https?:\/\/[^)\s]+|mailto:[^)\s]+|\/(?!\/)[^)\s]*|#[^)\s]*)\)/gi,
+    (_match, label: string, href: string) => {
+      const token = `\uE000${links.length}\uE001`;
+      links.push(
+        `<a href="${href}" target="_blank" rel="noopener noreferrer" class="text-primary underline">${label}</a>`,
+      );
+      return token;
+    },
+  );
+
+  rendered = rendered
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/__(.+?)__/g, "<u>$1</u>")
+    .replace(/_(.+?)_/g, "<em>$1</em>")
+    .replace(/`(.+?)`/g, '<code class="rounded bg-muted px-1 font-mono text-xs">$1</code>')
+    .replace(/\n/g, "<br/>");
+
+  return links.reduce(
+    (result, link, index) => result.replace(`\uE000${index}\uE001`, link),
+    rendered,
+  );
+}
+
 async function pinAccount(accountId: number, pinned: boolean) {
   const res = await fetch(`/api/accounts/${accountId}`, {
     method: "PATCH",
@@ -229,7 +264,12 @@ export default function Home() {
                           by {a.authorUsername} · {formatDistanceToNow(new Date(a.createdAt), { addSuffix: true })}
                         </span>
                       </div>
-                      <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">{a.description}</p>
+                      <div
+                        className="text-sm text-muted-foreground leading-relaxed"
+                        dangerouslySetInnerHTML={{
+                          __html: renderAnnouncementMarkdown(a.description),
+                        }}
+                      />
                     </div>
                   </div>
                 </div>

@@ -18,6 +18,7 @@ import siteSettingsRouter from "./siteSettings";
 import premiumRouter from "./premium";
 import notificationsRouter from "./notifications";
 import cronRouter from "./cron";
+import kofiRouter from "./kofi";
 
 const router = express.Router();
 
@@ -38,6 +39,7 @@ router.use("/store", storeRouter);
 router.use("/site-settings", siteSettingsRouter);
 router.use("/premium", premiumRouter);
 router.use("/notifications", notificationsRouter);
+router.use("/kofi", kofiRouter);
 router.use(cronRouter);
 
 export default router;

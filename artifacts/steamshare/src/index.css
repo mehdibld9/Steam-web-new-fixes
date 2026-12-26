@@ -304,6 +304,16 @@
 .gold-icon {
   animation: gold-icon-shift 3s linear infinite;
 }
+.premium-page .gold-text {
+  background: none;
+  color: #ffd700;
+  -webkit-text-fill-color: #ffd700;
+  animation: none;
+}
+.premium-page .gold-icon {
+  color: #ffd700;
+  animation: none;
+}
 /* Aurora animated name */
 @keyframes aurora-shift {
   0% { background-position: 0% 50%; }

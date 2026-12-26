@@ -29,6 +29,7 @@ const EditProfile = lazy(() => import("./pages/edit-profile"));
 const Store = lazy(() => import("./pages/store"));
 const ProductDetail = lazy(() => import("./pages/product-detail"));
 const Premium = lazy(() => import("./pages/premium"));
+const Checkout = lazy(() => import("./pages/checkout"));
 const AdminSettings = lazy(() => import("./pages/admin-settings"));
 
 const queryClient = new QueryClient({
@@ -152,6 +153,7 @@ function Router() {
         <Route path="/messages" component={Messages} />
         <Route path="/edit-profile" component={EditProfile} />
         <Route path="/premium" component={Premium} />
+        <Route path="/checkout" component={Checkout} />
         <Route path="/admin-settings" component={AdminSettings} />
         <Route component={NotFound} />
       </Switch>

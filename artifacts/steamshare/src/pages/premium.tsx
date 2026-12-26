@@ -89,7 +89,7 @@ export default function Premium() {
 
   return (
     <Layout>
-      <div className="container mx-auto px-4 py-10 max-w-4xl space-y-8">
+      <div className="premium-page container mx-auto px-4 py-10 max-w-4xl space-y-8">
         {/* Header */}
         <div className="text-center space-y-2">
           <div className="flex flex-col items-center gap-1 mb-3 sm:flex-row sm:justify-center sm:gap-2">
@@ -200,20 +200,30 @@ export default function Premium() {
                     Already Active
                   </Button>
                 ) : (
-                  <Button
-                    className="w-full bg-yellow-500 hover:bg-yellow-600 text-black font-bold"
-                    onClick={handleBuyWithPoints}
-                    disabled={buying || !pricing || (me as any).points < (pricing?.premiumPointsPrice ?? 9999)}
-                  >
-                    {buying ? "Processing..." : `Buy with ${pricing?.premiumPointsPrice ?? "..."} pts`}
-                  </Button>
+                  <div className="space-y-2">
+                    <Button
+                      className="w-full bg-yellow-500 hover:bg-yellow-600 text-black font-bold"
+                      onClick={handleBuyWithPoints}
+                      disabled={buying || !pricing || (me as any).points < (pricing?.premiumPointsPrice ?? 9999)}
+                    >
+                      {buying ? "Processing..." : `Buy with ${pricing?.premiumPointsPrice ?? "..."} pts`}
+                    </Button>
+                    <Link href="/checkout?plan=premium">
+                      <Button variant="outline" className="w-full">Other payment methods</Button>
+                    </Link>
+                  </div>
                 )
               ) : (
-                <Link href="/login">
-                  <Button className="w-full bg-yellow-500 hover:bg-yellow-600 text-black font-bold">
-                    Login to Subscribe
-                  </Button>
-                </Link>
+                <div className="space-y-2">
+                  <Link href="/login">
+                    <Button className="w-full bg-yellow-500 hover:bg-yellow-600 text-black font-bold">
+                      Login to Subscribe
+                    </Button>
+                  </Link>
+                  <Link href="/checkout?plan=premium">
+                    <Button variant="outline" className="w-full">Other payment methods</Button>
+                  </Link>
+                </div>
               )}
             </div>
           </div>
@@ -264,30 +274,18 @@ export default function Premium() {
                 tierActive === "pro" ? (
                   <Button disabled className="w-full" variant="outline">Already Active</Button>
                 ) : (
-                  <div className="space-y-2">
-                    {pricing?.proContactUrl?.startsWith("http") ? (
-                      <a href={pricing.proContactUrl} target="_blank" rel="noopener noreferrer" className="block w-full">
-                        <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold">
-                          Buy Pro
-                        </Button>
-                      </a>
-                    ) : (
-                      <Link href={pricing?.proContactUrl ?? "/messages"}>
-                        <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold">
-                          Buy Pro
-                        </Button>
-                      </Link>
-                    )}
-                  </div>
-                )
-              ) : (
-                <div className="space-y-2">
-                  <Link href="/login">
+                  <Link href="/checkout?plan=pro">
                     <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold">
-                      Login to Buy Pro
+                      Buy Pro
                     </Button>
                   </Link>
-                </div>
+                )
+              ) : (
+                <Link href="/checkout?plan=pro">
+                  <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold">
+                    Choose Payment Method
+                  </Button>
+                </Link>
               )}
             </div>
           </div>

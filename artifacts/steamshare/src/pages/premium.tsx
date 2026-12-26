@@ -14,8 +14,9 @@ import {
   AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
+const PAYMENT_PAGE_URL = "https://premium.steamfamily.xyz/";
+
 interface Pricing {
-  premiumPointsPrice: number;
   premiumUsdCents: number;
   proUsdCents: number;
   discountPercent: number;
@@ -30,8 +31,6 @@ function formatUsd(cents: number) {
 export default function Premium() {
   const { data: me } = useGetMe();
   const queryClient = useQueryClient();
-  const { toast } = useToast();
-  const [buying, setBuying] = useState(false);
   const [mobileTab, setMobileTab] = useState<"premium" | "pro">("premium");
 
   const { data: pricing } = useQuery<Pricing>({
@@ -52,28 +51,6 @@ export default function Premium() {
     },
     enabled: !!me,
   });
-
-  const handleBuyWithPoints = async () => {
-    if (!me) return;
-    setBuying(true);
-    try {
-      const res = await fetch("/api/premium/buy-points", {
-        method: "POST",
-        credentials: "include",
-      });
-      if (!res.ok) {
-        const e = await res.json().catch(() => ({}));
-        throw new Error(e.error || "Purchase failed");
-      }
-      toast({ title: "Premium activated!", description: "Your Premium subscription is now active for 30 days." });
-      queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
-      refetchStatus();
-    } catch (e: any) {
-      toast({ title: "Purchase failed", description: e.message, variant: "destructive" });
-    } finally {
-      setBuying(false);
-    }
-  };
 
   const discount = pricing?.discountPercent ?? 0;
 
@@ -153,7 +130,7 @@ export default function Premium() {
               <img src="/badge-gold.png" alt="Premium" className="w-10 h-10" />
               <div>
                 <h2 className="text-xl font-black" style={{color:"#ffd700"}}>Premium</h2>
-                <p className="text-xs text-muted-foreground">Buy with points or USD</p>
+                <p className="text-xs text-muted-foreground">Yearly membership</p>
               </div>
               {tierActive === "premium" && (
                 <Badge className="ml-auto bg-yellow-600/20 text-yellow-400 border-yellow-600/30">Active</Badge>
@@ -163,21 +140,13 @@ export default function Premium() {
             {/* Pricing */}
             <div className="space-y-2">
               {pricing ? (
-                <>
+                pricing.premiumUsdCents > 0 && (
                   <div className="flex items-center gap-2">
-                    <Coins className="h-4 w-4 text-primary shrink-0" />
-                    <span className="font-bold text-primary text-lg">{pricing.premiumPointsPrice} pts</span>
-                    <span className="text-xs font-semibold gold-text">/ month</span>
+                    <OriginalPrice cents={pricing.premiumUsdCents} />
+                    <span className="font-bold text-lg">{formatUsd(pricing.premiumUsdCents)}</span>
+                    <span className="text-xs font-semibold gold-text">/ year</span>
                   </div>
-                  {pricing.premiumUsdCents > 0 && (
-                    <div className="flex items-center gap-2">
-                      <span className="text-muted-foreground text-sm">or</span>
-                      <OriginalPrice cents={pricing.premiumUsdCents} />
-                      <span className="font-bold text-lg">{formatUsd(pricing.premiumUsdCents)}</span>
-                      <span className="text-xs font-semibold gold-text">/ year</span>
-                    </div>
-                  )}
-                </>
+                )
               ) : (
                 <div className="h-12 bg-secondary animate-pulse rounded" />
               )}
@@ -201,16 +170,9 @@ export default function Premium() {
                   </Button>
                 ) : (
                   <div className="space-y-2">
-                    <Button
-                      className="w-full bg-yellow-500 hover:bg-yellow-600 text-black font-bold"
-                      onClick={handleBuyWithPoints}
-                      disabled={buying || !pricing || (me as any).points < (pricing?.premiumPointsPrice ?? 9999)}
-                    >
-                      {buying ? "Processing..." : `Buy with ${pricing?.premiumPointsPrice ?? "..."} pts`}
-                    </Button>
-                    <Link href="/checkout?plan=premium">
+                    <a href={PAYMENT_PAGE_URL} target="_blank" rel="noopener noreferrer" className="block">
                       <Button variant="outline" className="w-full">Other payment methods</Button>
-                    </Link>
+                    </a>
                   </div>
                 )
               ) : (
@@ -220,9 +182,9 @@ export default function Premium() {
                       Login to Subscribe
                     </Button>
                   </Link>
-                  <Link href="/checkout?plan=premium">
+                  <a href={PAYMENT_PAGE_URL} target="_blank" rel="noopener noreferrer" className="block">
                     <Button variant="outline" className="w-full">Other payment methods</Button>
-                  </Link>
+                  </a>
                 </div>
               )}
             </div>
@@ -274,18 +236,18 @@ export default function Premium() {
                 tierActive === "pro" ? (
                   <Button disabled className="w-full" variant="outline">Already Active</Button>
                 ) : (
-                  <Link href="/checkout?plan=pro">
+                  <a href={PAYMENT_PAGE_URL} target="_blank" rel="noopener noreferrer" className="block">
                     <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold">
                       Buy Pro
                     </Button>
-                  </Link>
+                  </a>
                 )
               ) : (
-                <Link href="/checkout?plan=pro">
+                <a href={PAYMENT_PAGE_URL} target="_blank" rel="noopener noreferrer" className="block">
                   <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold">
                     Choose Payment Method
                   </Button>
-                </Link>
+                </a>
               )}
             </div>
           </div>

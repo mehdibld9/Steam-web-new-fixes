@@ -210,21 +210,15 @@ export default function Premium() {
                     >
                       {buying ? "Processing..." : `Buy with ${pricing?.premiumPointsPrice ?? "..."} pts`}
                     </Button>
-                    <a href={PAYMENT_PAGE_URL} target="_blank" rel="noopener noreferrer" className="block">
-                      <Button variant="outline" className="w-full">Other payment methods</Button>
-                    </a>
                   </div>
                 )
               ) : (
-                <div className="space-y-2">
+                <div>
                   <Link href="/login">
                     <Button className="w-full bg-yellow-500 hover:bg-yellow-600 text-black font-bold">
                       Login to Subscribe
                     </Button>
                   </Link>
-                  <a href={PAYMENT_PAGE_URL} target="_blank" rel="noopener noreferrer" className="block">
-                    <Button variant="outline" className="w-full">Other payment methods</Button>
-                  </a>
                 </div>
               )}
             </div>

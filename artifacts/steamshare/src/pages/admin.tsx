@@ -1894,6 +1894,7 @@ export function SiteSettingsTab() {
         <TabsTrigger className="shrink-0" value="ads">Ads</TabsTrigger>
         <TabsTrigger className="shrink-0" value="email">Email</TabsTrigger>
         <TabsTrigger className="shrink-0" value="security">Security</TabsTrigger>
+        <TabsTrigger className="shrink-0" value="premium-codes">Premium &amp; Keys</TabsTrigger>
       </TabsList>
 
       <TabsContent value="contact" forceMount className="mt-5 data-[state=inactive]:hidden">
@@ -2118,6 +2119,10 @@ export function SiteSettingsTab() {
 
       <TabsContent value="security" forceMount className="mt-5 data-[state=inactive]:hidden">
         <GlobalTwoFactorSection />
+      </TabsContent>
+
+      <TabsContent value="premium-codes" className="mt-5">
+        <PremiumAdminTab />
       </TabsContent>
     </Tabs>
   );

@@ -21,7 +21,7 @@ export default function FAQPage(): JSX.Element {
             <h2 className="text-lg font-semibold">1. How do I get points?</h2>
             <p className="text-muted-foreground">
               You can earn points by sharing accounts. Each valid shared account gives you <strong>5 points</strong>, and you can also earn through premium or paid account activity.{" "}
-              <Link href="/premium" className="gold-text underline">
+              <Link href="/premium" className="text-[#ffd700] underline">
                 Pro purchases award 450 points for 3 months, 950 for 6 months, or 2,000 for 1 year. Points do not expire.
               </Link>
             </p>

@@ -53,7 +53,7 @@ export default function AdminSettings() {
             Website Settings
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Manage website behavior, contact details, rewards, email, ads, and security settings.
+            Manage website settings, premium access, and redeem-code generation.
           </p>
         </div>
 

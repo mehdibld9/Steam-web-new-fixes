@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { useGetMe } from "@workspace/api-client-react";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { ArrowLeft, ArrowUpRight, Check, Copy, CreditCard, Wallet } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Check, Copy, CreditCard, MessageCircle, Wallet } from "lucide-react";
 import { FaPaypal } from "react-icons/fa";
 import { Link } from "wouter";
 
@@ -15,12 +15,12 @@ const KOFI_PRO_PRODUCTS = {
 } as const;
 
 const manualMethods = [
-  { name: "Crypto / USDT", detail: "USDT and other options", href: MANUAL_PAYMENT_URL },
-  { name: "Binance", detail: "Open payment link", href: MANUAL_PAYMENT_URL },
-  { name: "RedotPay", detail: "Open payment link", href: MANUAL_PAYMENT_URL },
-  { name: "Bybit", detail: "Open payment link", href: MANUAL_PAYMENT_URL },
-  { name: "Baridimob", detail: "Open payment link", href: MANUAL_PAYMENT_URL },
-];
+  { name: "Crypto / USDT", detail: "USDT and other options", href: MANUAL_PAYMENT_URL, deliveryLabel: "Manual delivery", deliveryKind: "manual" },
+  { name: "Binance", detail: "Open payment link", href: MANUAL_PAYMENT_URL, deliveryLabel: "Manual delivery", deliveryKind: "manual" },
+  { name: "RedotPay", detail: "Open payment link", href: MANUAL_PAYMENT_URL, deliveryLabel: "Manual delivery", deliveryKind: "manual" },
+  { name: "Bybit", detail: "Open payment link", href: MANUAL_PAYMENT_URL, deliveryLabel: "Manual delivery", deliveryKind: "manual" },
+  { name: "Baridimob", detail: "Open payment link", href: MANUAL_PAYMENT_URL, deliveryLabel: "Manual delivery", deliveryKind: "manual" },
+] as const;
 
 function PaymentLogo({ name }: { name: string }) {
   if (name.startsWith("PayPal")) {
@@ -70,11 +70,13 @@ function PaymentOption({
   detail,
   href,
   deliveryLabel,
+  deliveryKind,
 }: {
   name: string;
   detail: string;
   href: string;
   deliveryLabel?: string;
+  deliveryKind?: "automatic" | "manual";
 }) {
   return (
     <a
@@ -90,7 +92,7 @@ function PaymentOption({
         <span className="flex items-center justify-between gap-2">
           <strong className="min-w-0 text-sm font-bold text-foreground">{name}</strong>
           {deliveryLabel && (
-            <span className="shrink-0 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400">
+            <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${deliveryKind === "manual" ? "bg-red-500/10 text-red-400" : "bg-emerald-500/10 text-emerald-400"}`}>
               {deliveryLabel}
             </span>
           )}
@@ -128,9 +130,9 @@ export default function Checkout() {
     onSuccess: () => setCopiedReference(false),
   });
   const automaticMethods = [
-    { name: "PayPal", detail: "Continue with PayPal", href: proTerm.href, deliveryLabel: "Auto delivery" },
-    { name: "Credit card", detail: "Continue with card", href: proTerm.href, deliveryLabel: "Auto delivery" },
-  ];
+    { name: "PayPal", detail: "Continue with PayPal", href: proTerm.href, deliveryLabel: "Auto delivery", deliveryKind: "automatic" },
+    { name: "Credit card", detail: "Continue with card", href: proTerm.href, deliveryLabel: "Auto delivery", deliveryKind: "automatic" },
+  ] as const;
 
   const copyReference = async () => {
     const reference = referenceMutation.data?.reference;
@@ -224,6 +226,12 @@ export default function Checkout() {
                     >
                       {referenceMutation.isPending ? "Creating new reference..." : "Create a new reference"}
                     </Button>
+                    <Button asChild type="button" variant="outline" size="sm" className="mt-2 gap-2">
+                      <Link href="/messages">
+                        <MessageCircle className="h-4 w-4" />
+                        Contact Support
+                      </Link>
+                    </Button>
                   </div>
                 </div>
               ) : (
@@ -255,9 +263,18 @@ export default function Checkout() {
               Other Payment Methods
             </h2>
             {plan === "Pro" && (
-              <p className="text-xs text-muted-foreground">
-                Without a reference, use your SteamFamily account email for automatic activation. These other methods need manual activation.
-              </p>
+              <>
+                <p className="text-xs text-muted-foreground">
+                  Without a reference, use your SteamFamily account email for automatic activation. The other methods need manual activation.
+                </p>
+                <PaymentOption
+                  name="PayPal (no reference)"
+                  detail="Use your SteamFamily account email"
+                  href={proTerm.href}
+                  deliveryLabel="Auto by email"
+                  deliveryKind="automatic"
+                />
+              </>
             )}
             {manualMethods.map((method) => (
               <PaymentOption key={method.name} {...method} />

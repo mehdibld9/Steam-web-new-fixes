@@ -85,14 +85,14 @@ export default function Premium() {
 
   return (
     <Layout>
-      <div className="premium-page container mx-auto px-4 py-10 max-w-4xl space-y-8">
+      <div className="premium-page container mx-auto max-w-screen-2xl space-y-4 px-4 py-4 lg:min-h-[calc(100vh_-_3.5rem)] lg:flex lg:flex-col lg:justify-center">
         {/* Header */}
-        <div className="text-center space-y-2">
-          <div className="flex flex-col items-center gap-1 mb-3 sm:flex-row sm:justify-center sm:gap-2">
+        <div className="space-y-1 text-center lg:flex lg:items-center lg:justify-between lg:text-left">
+          <div className="flex flex-col items-center gap-1 sm:flex-row sm:justify-center sm:gap-2 lg:justify-start">
             <Crown className="h-9 w-9 gold-icon shrink-0" />
             <h1 className="text-3xl font-black gold-text">Premium Membership</h1>
           </div>
-          <p className="text-muted-foreground max-w-lg mx-auto">
+          <p className="mx-auto max-w-lg text-sm text-muted-foreground lg:mx-0">
             Unlock exclusive perks, stand out with custom name colors and badges, and enjoy an enhanced experience.
           </p>
           {discount > 0 && (
@@ -104,7 +104,7 @@ export default function Premium() {
 
         {/* Current Status */}
         {me && status?.isActive && (
-          <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-4 flex items-center gap-3">
+          <div className="flex items-center gap-3 rounded-xl border border-yellow-500/30 bg-yellow-500/10 p-3">
             <CheckCircle2 className="h-5 w-5 text-yellow-400 shrink-0" />
             <div>
               <p className="font-semibold text-yellow-300">
@@ -141,10 +141,10 @@ export default function Premium() {
         </div>
 
         {/* Tier Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
 
           {/* Premium Card */}
-          <div className={`bg-card border rounded-2xl p-6 space-y-5 flex flex-col ${mobileTab !== "premium" ? "hidden md:flex" : ""} ${tierActive === "premium" ? "border-yellow-500/50" : "border-border"}`}>
+          <div className={`flex flex-col space-y-4 rounded-2xl border bg-card p-4 lg:p-5 ${mobileTab !== "premium" ? "hidden md:flex" : ""} ${tierActive === "premium" ? "border-yellow-500/50" : "border-border"}`}>
             <div className="flex items-center gap-3">
               <img src="/badge-gold.png" alt="Premium" className="w-10 h-10" />
               <div>
@@ -219,7 +219,7 @@ export default function Premium() {
           </div>
 
           {/* Pro Card */}
-          <div className={`bg-card border rounded-2xl p-6 space-y-5 relative overflow-hidden flex flex-col ${mobileTab !== "pro" ? "hidden md:flex" : ""} ${tierActive === "pro" ? "border-blue-500/50" : "border-border"}`}>
+          <div className={`relative flex flex-col space-y-4 overflow-hidden rounded-2xl border bg-card p-4 lg:p-5 ${mobileTab !== "pro" ? "hidden md:flex" : ""} ${tierActive === "pro" ? "border-blue-500/50" : "border-border"}`}>
 
             <div className="flex items-center gap-3">
               <img src="/badge-vip.png" alt="Pro VIP" className="w-10 h-10" />
@@ -233,21 +233,21 @@ export default function Premium() {
             </div>
 
             {/* Pricing */}
-            <div className="space-y-2">
+            <div className="grid gap-2 sm:grid-cols-3">
               {pricing ? (
                 [
                   { label: "3 months", cents: pricing.pro3MonthUsdCents, points: 450 },
                   { label: "6 months", cents: pricing.pro6MonthUsdCents, points: 950 },
                   { label: "1 year", cents: pricing.pro12MonthUsdCents, points: 2000 },
                 ].map((plan) => (
-                  <div key={plan.label} className="flex items-center justify-between gap-3 rounded-lg bg-muted/30 px-3 py-2">
-                    <span className="text-sm text-muted-foreground">{plan.label}</span>
-                    <span className="flex flex-col items-end">
-                      <span className="flex items-center gap-1">
-                        <OriginalPrice cents={plan.cents} />
-                        <span className="font-bold">{formatUsd(plan.cents)}</span>
-                      </span>
-                      <span className="text-xs text-muted-foreground">+ {plan.points} lifetime points</span>
+                  <div key={plan.label} className="flex items-center justify-between gap-3 rounded-lg bg-muted/30 px-3 py-2 sm:flex-col sm:items-start sm:justify-center">
+                    <div className="min-w-0">
+                      <span className="block text-sm font-semibold text-foreground">{plan.label}</span>
+                      <span className="text-xs text-muted-foreground">+ {plan.points} lifetime pts</span>
+                    </div>
+                    <span className="flex shrink-0 flex-col items-end leading-tight sm:items-start">
+                      <OriginalPrice cents={plan.cents} />
+                      <span className="font-bold">{formatUsd(plan.cents)}</span>
                     </span>
                   </div>
                 ))
@@ -257,7 +257,7 @@ export default function Premium() {
             </div>
 
             {/* Features */}
-            <div className="space-y-3">
+            <div className="hidden space-y-3 sm:block">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Everything in Premium, plus</p>
               <ul className="space-y-2">
                 <FeatureItem icon={<Award className="h-4 w-4 text-blue-400" />} text="8 badges to choose from + custom badge" />
@@ -268,11 +268,14 @@ export default function Premium() {
                 <FeatureItem icon={<Lock className="h-4 w-4 text-blue-400" />} text="Access VIP content" />
               </ul>
             </div>
+            <p className="text-sm text-muted-foreground sm:hidden">
+              Includes Premium benefits, advanced badges and colors, VIP access, and plan-based lifetime points.
+            </p>
 
             {/* CTA */}
             <div className="mt-auto">
               {me ? (
-                <div className="space-y-2">
+                <div className="space-y-2 lg:grid lg:grid-cols-3 lg:gap-2 lg:space-y-0">
                   {[
                     { label: "3 months", term: "3-months", cents: pricing?.pro3MonthUsdCents },
                     { label: "6 months", term: "6-months", cents: pricing?.pro6MonthUsdCents },
@@ -280,12 +283,12 @@ export default function Premium() {
                   ].map((plan) => (
                     <Link key={plan.term} href={`/checkout?plan=pro&term=${plan.term}`}>
                       <Button className="w-full justify-between bg-blue-600 font-bold text-white hover:bg-blue-700">
-                        <span>Buy Pro — {plan.label}</span>
+                        <span>{plan.label}</span>
                         <span>{plan.cents == null ? "..." : formatUsd(plan.cents)}</span>
                       </Button>
                     </Link>
                   ))}
-                  <p className="pt-1 text-xs text-muted-foreground">
+                  <p className="hidden pt-1 text-xs text-muted-foreground sm:block lg:col-span-3">
                     Paste the one-time reference into your Ko-fi order message for automatic activation.
                   </p>
                 </div>
@@ -300,29 +303,31 @@ export default function Premium() {
           </div>
         </div>
 
-        <div className="flex flex-col items-center justify-between gap-4 rounded-xl border border-border bg-card p-5 sm:flex-row">
-          <div className="flex items-center gap-3">
-            <Gift className="h-6 w-6 text-primary" />
-            <div>
-              <h2 className="font-bold">Have a Premium or Pro code?</h2>
-              <p className="text-sm text-muted-foreground">Redeem your subscription code on its own page.</p>
+        <div className="grid gap-3 lg:grid-cols-2">
+          <div className="flex flex-col items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row">
+            <div className="flex items-center gap-3">
+              <Gift className="h-6 w-6 text-primary" />
+              <div>
+                <h2 className="font-bold">Have a Premium or Pro code?</h2>
+                <p className="text-sm text-muted-foreground">Redeem your subscription code on its own page.</p>
+              </div>
             </div>
+            <Link href="/redeem">
+              <Button variant="outline">Redeem a Code</Button>
+            </Link>
           </div>
-          <Link href="/redeem">
-            <Button variant="outline">Redeem a Code</Button>
-          </Link>
-        </div>
 
-        {/* Feature comparison note */}
-        <div className="bg-card border border-border rounded-xl p-5 space-y-3">
-          <h3 className="font-bold text-sm">How badges & colors work</h3>
-          <p className="text-sm text-muted-foreground">
-            Once subscribed, go to <Link href="/edit-profile" className="text-primary hover:underline">Edit Profile</Link> to pick your name color and badge.
-            Your badge and name color will appear next to your name on all account posts, comments, and your profile page.
-          </p>
-          <p className="text-sm text-muted-foreground">
-            Your subscription stays active for the selected period. If it expires, your name color and badge will be hidden until you renew.
-          </p>
+          {/* Feature comparison note */}
+          <div className="hidden space-y-3 rounded-xl border border-border bg-card p-4 lg:block">
+            <h3 className="font-bold text-sm">How badges & colors work</h3>
+            <p className="text-sm text-muted-foreground">
+              Once subscribed, go to <Link href="/edit-profile" className="text-primary hover:underline">Edit Profile</Link> to pick your name color and badge.
+              Your badge and name color will appear next to your name on all account posts, comments, and your profile page.
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Your subscription stays active for the selected period. If it expires, your name color and badge will be hidden until you renew.
+            </p>
+          </div>
         </div>
       </div>
     </Layout>

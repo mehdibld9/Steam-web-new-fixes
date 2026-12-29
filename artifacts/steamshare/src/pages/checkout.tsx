@@ -4,6 +4,7 @@ import { useGetMe } from "@workspace/api-client-react";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { ArrowLeft, ArrowUpRight, Check, Copy, CreditCard, Wallet } from "lucide-react";
+import { FaPaypal } from "react-icons/fa";
 import { Link } from "wouter";
 
 const MANUAL_PAYMENT_URL = "https://linktr.ee/mehdibld";
@@ -23,11 +24,7 @@ const manualMethods = [
 
 function PaymentLogo({ name }: { name: string }) {
   if (name.startsWith("PayPal")) {
-    return (
-      <svg viewBox="0 0 24 24" className="h-7 w-7" aria-hidden="true">
-        <path fill="#002991" d="M15.607 4.653H8.941L6.645 19.251H1.82L4.862 0h7.995c3.754 0 6.375 2.294 6.473 5.513-.648-.478-2.105-.86-3.722-.86m6.57 5.546c0 3.41-3.01 6.853-6.958 6.853h-2.493L11.595 24H6.74l1.845-11.538h3.592c4.208 0 7.346-3.634 7.153-6.949a5.24 5.24 0 0 1 2.848 4.686M9.653 5.546h6.408c.907 0 1.942.222 2.363.541-.195 2.741-2.655 5.483-6.441 5.483H8.714Z" />
-      </svg>
-    );
+    return <FaPaypal className="h-7 w-7 text-[#003087]" aria-hidden="true" />;
   }
   if (name === "Credit card") {
     return (
@@ -72,10 +69,12 @@ function PaymentOption({
   name,
   detail,
   href,
+  deliveryLabel,
 }: {
   name: string;
   detail: string;
   href: string;
+  deliveryLabel?: string;
 }) {
   return (
     <a
@@ -88,7 +87,14 @@ function PaymentOption({
         <PaymentLogo name={name} />
       </span>
       <span className="min-w-0 flex-1">
-        <strong className="block text-sm font-bold text-foreground">{name}</strong>
+        <span className="flex items-center justify-between gap-2">
+          <strong className="min-w-0 text-sm font-bold text-foreground">{name}</strong>
+          {deliveryLabel && (
+            <span className="shrink-0 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400">
+              {deliveryLabel}
+            </span>
+          )}
+        </span>
         <span className="mt-0.5 hidden text-xs text-muted-foreground sm:block">{detail}</span>
       </span>
       <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -122,8 +128,8 @@ export default function Checkout() {
     onSuccess: () => setCopiedReference(false),
   });
   const automaticMethods = [
-    { name: "PayPal", detail: "Continue with PayPal", href: proTerm.href },
-    { name: "Credit card", detail: "Continue with card", href: proTerm.href },
+    { name: "PayPal", detail: "Continue with PayPal", href: proTerm.href, deliveryLabel: "Auto delivery" },
+    { name: "Credit card", detail: "Continue with card", href: proTerm.href, deliveryLabel: "Auto delivery" },
   ];
 
   const copyReference = async () => {
@@ -169,7 +175,7 @@ export default function Checkout() {
                 Automatic Pro payment
               </h2>
               <p className="text-xs text-muted-foreground sm:hidden">
-                Create a reference, copy it into the Ko-fi order message, then pay.
+                Use a reference or pay with your SteamFamily account email for automatic delivery.
               </p>
               <ol className="hidden list-decimal space-y-1 pl-5 text-xs text-muted-foreground sm:block">
                 <li>Create a one-time reference below.</li>
@@ -177,8 +183,13 @@ export default function Checkout() {
                 <li>Complete payment; Pro and points activate automatically.</li>
               </ol>
               <p className="hidden text-xs text-muted-foreground sm:block">
-                The reference works even if your Ko-fi email differs from your SteamFamily email. Without it, use your SteamFamily account email.
+                The reference works if your Ko-fi email differs. Without a reference, use your SteamFamily account email.
               </p>
+              <div className="space-y-2">
+                {automaticMethods.map((method) => (
+                  <PaymentOption key={method.name} {...method} />
+                ))}
+              </div>
               {!user ? (
                 <div className="rounded-lg border border-border bg-background p-4 text-sm">
                   <p className="mb-3 text-muted-foreground">Log in to create a purchase reference tied to your account.</p>
@@ -214,9 +225,6 @@ export default function Checkout() {
                       {referenceMutation.isPending ? "Creating new reference..." : "Create a new reference"}
                     </Button>
                   </div>
-                  {automaticMethods.map((method) => (
-                    <PaymentOption key={method.name} {...method} />
-                  ))}
                 </div>
               ) : (
                 <Button
@@ -247,19 +255,9 @@ export default function Checkout() {
               Other Payment Methods
             </h2>
             {plan === "Pro" && (
-              <>
-                <p className="text-xs text-muted-foreground sm:hidden">
-                  PayPal without a reference requires your SteamFamily email. Other methods need manual activation.
-                </p>
-                <p className="hidden text-xs text-muted-foreground sm:block">
-                  Prefer not to use a reference? Pay with PayPal using your SteamFamily account email for automatic activation. Other manual methods require manual activation.
-                </p>
-                <PaymentOption
-                  name="PayPal (no reference)"
-                  detail="Use your SteamFamily account email"
-                  href={proTerm.href}
-                />
-              </>
+              <p className="text-xs text-muted-foreground">
+                Without a reference, use your SteamFamily account email for automatic activation. These other methods need manual activation.
+              </p>
             )}
             {manualMethods.map((method) => (
               <PaymentOption key={method.name} {...method} />
@@ -268,9 +266,6 @@ export default function Checkout() {
         </div>
 
         <div className="flex flex-col items-center justify-between gap-2 sm:flex-row">
-          <p className="text-center text-xs text-muted-foreground sm:text-left">
-            Ko-fi activates Pro automatically with a reference or matching email; other manual payments need manual activation.
-          </p>
           <Link href="/premium">
             <Button variant="outline" size="sm">Return to Premium</Button>
           </Link>

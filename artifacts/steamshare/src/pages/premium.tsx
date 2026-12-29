@@ -14,7 +14,6 @@ interface Pricing {
   pro3MonthUsdCents: number;
   pro6MonthUsdCents: number;
   pro12MonthUsdCents: number;
-  discountPercent: number;
   basicColors: string[];
   proContactUrl: string;
 }
@@ -71,16 +70,6 @@ export default function Premium() {
     }
   };
 
-  const discount = pricing?.discountPercent ?? 0;
-
-  function OriginalPrice({ cents }: { cents: number }) {
-    if (!discount || discount <= 0) return null;
-    const original = Math.round(cents / (1 - discount / 100));
-    return (
-      <span className="text-red-500 line-through text-sm mr-1">{formatUsd(original)}</span>
-    );
-  }
-
   const tierActive = status?.isActive ? status.tier : null;
 
   return (
@@ -95,11 +84,6 @@ export default function Premium() {
           <p className="mx-auto max-w-lg text-sm text-muted-foreground lg:mx-0">
             Unlock exclusive perks, stand out with custom name colors and badges, and enjoy an enhanced experience.
           </p>
-          {discount > 0 && (
-            <Badge className="bg-red-600/20 text-red-400 border-red-600/30 text-sm px-3 py-1">
-              🎉 {discount}% OFF — Limited Time Discount!
-            </Badge>
-          )}
         </div>
 
         {/* Current Status */}
@@ -168,7 +152,6 @@ export default function Premium() {
                   {pricing.premiumUsdCents > 0 && (
                     <div className="flex items-center gap-2">
                       <span className="text-muted-foreground text-sm">or</span>
-                      <OriginalPrice cents={pricing.premiumUsdCents} />
                       <span className="font-bold text-lg">{formatUsd(pricing.premiumUsdCents)}</span>
                       <span className="text-xs font-semibold gold-text">/ month</span>
                     </div>
@@ -240,15 +223,12 @@ export default function Premium() {
                   { label: "6 months", cents: pricing.pro6MonthUsdCents, points: 950 },
                   { label: "1 year", cents: pricing.pro12MonthUsdCents, points: 2000 },
                 ].map((plan) => (
-                  <div key={plan.label} className="flex items-center justify-between gap-3 rounded-lg bg-muted/30 px-3 py-2 sm:flex-col sm:items-start sm:justify-center">
+                  <div key={plan.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg bg-muted/30 px-3 py-2 sm:grid-cols-1 sm:items-start sm:justify-center">
                     <div className="min-w-0">
                       <span className="block text-sm font-semibold text-foreground">{plan.label}</span>
                       <span className="text-xs text-muted-foreground">+ {plan.points} lifetime pts</span>
                     </div>
-                    <span className="flex shrink-0 flex-col items-end leading-tight sm:items-start">
-                      <OriginalPrice cents={plan.cents} />
-                      <span className="font-bold">{formatUsd(plan.cents)}</span>
-                    </span>
+                    <span className="shrink-0 text-right font-bold sm:text-left">{formatUsd(plan.cents)}</span>
                   </div>
                 ))
               ) : (
@@ -288,9 +268,6 @@ export default function Premium() {
                       </Button>
                     </Link>
                   ))}
-                  <p className="hidden pt-1 text-xs text-muted-foreground sm:block lg:col-span-3">
-                    Paste the one-time reference into your Ko-fi order message for automatic activation.
-                  </p>
                 </div>
               ) : (
                 <Link href="/login">

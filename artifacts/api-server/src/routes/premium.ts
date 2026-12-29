@@ -1,5 +1,6 @@
 // @ts-nocheck
 import express from "express";
+import crypto from "node:crypto";
 import { db, usersTable, siteSettingsTable, premiumCodesTable } from "@workspace/db";
 import { eq, sql, and } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
@@ -11,6 +12,17 @@ const router = express.Router();
 const BASIC_COLORS = ["#ef4444","#f97316","#eab308","#22c55e","#3b82f6","#8b5cf6","#ec4899","#06b6d4","#ffffff","#94a3b8","rainbow","fire","ocean","galaxy","neon","gold","aurora","sunset","ice","toxic","rose","lava"];
 const PRO_ONLY_COLORS = ["rainbow","fire","ocean","galaxy","neon","gold","aurora","sunset","ice","toxic","rose","lava"];
 const VALID_BADGE_TYPES = ["gold","star","vip","crown","fire","shield","diamond","bolt"];
+const PRO_CODE_POINTS_BY_DAYS: Record<number, number> = { 90: 450, 180: 950, 365: 2000 };
+const REDEEM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function generateRedeemCode(): string {
+  const characters = Array.from({ length: 12 }, () =>
+    REDEEM_CODE_ALPHABET[crypto.randomInt(REDEEM_CODE_ALPHABET.length)]
+  );
+  return [characters.slice(0, 4), characters.slice(4, 8), characters.slice(8, 12)]
+    .map((group) => group.join(""))
+    .join("-");
+}
 
 function isActivePremium(user: any): boolean {
   if (!user.premiumTier) return false;
@@ -252,14 +264,23 @@ router.get("/codes", requireAdmin, async (_req, res) => {
 router.post("/generate-code", requireAdmin, async (req, res) => {
   const { tier = "premium", days = 30, maxUses = 1 } = req.body as { tier?: string; days?: number; maxUses?: number };
   if (!["premium", "pro"].includes(tier)) { res.status(400).json({ error: "Invalid tier" }); return; }
-  const seg = () => Math.random().toString(36).substring(2, 6).toUpperCase();
-  const code = `${seg()}-${seg()}-${seg()}`;
-  const [row] = await db.insert(premiumCodesTable).values({
-    code,
-    tier: tier as "premium" | "pro",
-    days: Math.max(1, Math.floor(Number(days))),
-    maxUses: Math.max(1, Math.floor(Number(maxUses))),
-  }).returning();
+  let row;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const [inserted] = await db.insert(premiumCodesTable).values({
+      code: generateRedeemCode(),
+      tier: tier as "premium" | "pro",
+      days: Math.max(1, Math.floor(Number(days))),
+      maxUses: Math.max(1, Math.floor(Number(maxUses))),
+    }).onConflictDoNothing().returning();
+    if (inserted) {
+      row = inserted;
+      break;
+    }
+  }
+  if (!row) {
+    res.status(503).json({ error: "Could not generate a unique code. Please try again." });
+    return;
+  }
   res.json(row);
 });
 
@@ -300,7 +321,9 @@ router.post("/redeem", requireAuth, requireTurnstile("redeem"), async (req, res)
 
   // Redeem codes always start fresh from now — never stack on existing subscription.
   const expiresAt = new Date(Date.now() + duration);
-  const pointsReward = premCode.days === 365 ? 1000 : 0;
+  const pointsReward = premCode.tier === "pro"
+    ? PRO_CODE_POINTS_BY_DAYS[premCode.days] ?? 0
+    : premCode.days === 365 ? 1000 : 0;
 
   // Atomically increment usesCount only if still below maxUses — prevents race
   // conditions where two concurrent requests both pass the check above.

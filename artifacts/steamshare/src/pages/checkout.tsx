@@ -1,17 +1,14 @@
 import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
-import { useGetMe } from "@workspace/api-client-react";
-import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
-import { ArrowLeft, ArrowUpRight, Check, Copy, CreditCard, MessageCircle, Wallet } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, CreditCard, Wallet } from "lucide-react";
 import { FaPaypal } from "react-icons/fa";
 import { Link } from "wouter";
 
 const MANUAL_PAYMENT_URL = "https://linktr.ee/mehdibld";
 const KOFI_PRO_PRODUCTS = {
-  "3-months": { name: "3 months", productCode: "d203f0e0a8", href: "https://ko-fi.com/s/d203f0e0a8" },
-  "6-months": { name: "6 months", productCode: "ff42d9583f", href: "https://ko-fi.com/s/ff42d9583f" },
-  "1-year": { name: "1 year", productCode: "5e3fa0fe88", href: "https://ko-fi.com/s/5e3fa0fe88" },
+  "3-months": { name: "3 months", href: "https://ko-fi.com/s/d203f0e0a8" },
+  "6-months": { name: "6 months", href: "https://ko-fi.com/s/ff42d9583f" },
+  "1-year": { name: "1 year", href: "https://ko-fi.com/s/5e3fa0fe88" },
 } as const;
 
 const manualMethods = [
@@ -105,47 +102,15 @@ function PaymentOption({
 }
 
 export default function Checkout() {
-  const { data: user } = useGetMe();
-  const [copyError, setCopyError] = useState("");
-  const [copiedReference, setCopiedReference] = useState(false);
   const params = new URLSearchParams(window.location.search);
   const plan = params.get("plan") === "pro" ? "Pro" : "Premium";
   const requestedTerm = params.get("term");
   const proTerm = Object.entries(KOFI_PRO_PRODUCTS).find(([term]) => term === requestedTerm)?.[1]
     ?? KOFI_PRO_PRODUCTS["1-year"];
-  const referenceMutation = useMutation({
-    mutationFn: async () => {
-      const response = await fetch("/api/kofi/purchase-reference", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productCode: proTerm.productCode }),
-      });
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({}));
-        throw new Error(error.error || "Could not create a purchase reference.");
-      }
-      return response.json() as Promise<{ reference: string; expiresAt: string }>;
-    },
-    onSuccess: () => setCopiedReference(false),
-  });
   const automaticMethods = [
-    { name: "PayPal", detail: "Continue with PayPal", href: proTerm.href, deliveryLabel: "Auto delivery", deliveryKind: "automatic" },
-    { name: "Credit card", detail: "Continue with card", href: proTerm.href, deliveryLabel: "Auto delivery", deliveryKind: "automatic" },
+    { name: "PayPal", detail: "Pay with PayPal on Ko-fi", href: proTerm.href, deliveryLabel: "Code from Ko-fi", deliveryKind: "automatic" },
+    { name: "Credit card", detail: "Pay by card on Ko-fi", href: proTerm.href, deliveryLabel: "Code from Ko-fi", deliveryKind: "automatic" },
   ] as const;
-
-  const copyReference = async () => {
-    const reference = referenceMutation.data?.reference;
-    if (!reference) return;
-    setCopyError("");
-    try {
-      await navigator.clipboard.writeText(reference);
-      setCopiedReference(true);
-    } catch {
-      setCopiedReference(false);
-      setCopyError("Copy failed. Select and copy the reference manually.");
-    }
-  };
 
   return (
     <Layout>
@@ -174,83 +139,24 @@ export default function Checkout() {
             <section className="space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5">
               <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 <CreditCard className="h-4 w-4" />
-                Automatic Pro payment
+                Buy Pro on Ko-fi
               </h2>
-              <p className="text-xs text-muted-foreground sm:hidden">
-                Use a reference or pay with your SteamFamily account email for automatic delivery.
-              </p>
-              <ol className="hidden list-decimal space-y-1 pl-5 text-xs text-muted-foreground sm:block">
-                <li>Create a one-time reference below.</li>
-                <li>Copy it, open your Ko-fi product, and paste it into the order message.</li>
-                <li>Complete payment; Pro and points activate automatically.</li>
-              </ol>
-              <p className="hidden text-xs text-muted-foreground sm:block">
-                The reference works if your Ko-fi email differs. Without a reference, use your SteamFamily account email.
+              <p className="text-sm text-muted-foreground">
+                Choose PayPal or card to pay on Ko-fi. Ko-fi will email you a redeem code; then enter it on SteamFamily.
               </p>
               <div className="space-y-2">
                 {automaticMethods.map((method) => (
                   <PaymentOption key={method.name} {...method} />
                 ))}
               </div>
-              {!user ? (
-                <div className="rounded-lg border border-border bg-background p-4 text-sm">
-                  <p className="mb-3 text-muted-foreground">Log in to create a purchase reference tied to your account.</p>
-                  <Link href="/login">
-                    <Button className="w-full">Log in to continue</Button>
-                  </Link>
-                </div>
-              ) : referenceMutation.data ? (
-                <div className="space-y-3 rounded-lg border border-primary/30 bg-background p-3 sm:p-4">
-                  <div>
-                    <p className="text-sm font-semibold">Paste this into the Ko-fi order message:</p>
-                    <div className="mt-2 flex items-center gap-2">
-                      <code className="min-w-0 flex-1 select-all break-all rounded bg-muted px-3 py-2 font-mono text-sm">
-                        {referenceMutation.data.reference}
-                      </code>
-                      <Button type="button" variant="outline" size="sm" className="shrink-0 gap-2" aria-label={copiedReference ? "Reference copied" : "Copy purchase reference"} onClick={copyReference}>
-                        {copiedReference ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                        {copiedReference ? "Copied" : "Copy"}
-                      </Button>
-                    </div>
-                    {copyError && <p role="alert" className="mt-2 text-xs text-destructive">{copyError}</p>}
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Valid for 24 hours; one use.
-                    </p>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="mt-1 px-0"
-                      onClick={() => referenceMutation.mutate()}
-                      disabled={referenceMutation.isPending}
-                    >
-                      {referenceMutation.isPending ? "Creating new reference..." : "Create a new reference"}
-                    </Button>
-                    <Button asChild type="button" variant="outline" size="sm" className="mt-2 gap-2">
-                      <Link href="/messages">
-                        <MessageCircle className="h-4 w-4" />
-                        Contact Support
-                      </Link>
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <Button
-                  type="button"
-                  className="w-full"
-                  onClick={() => referenceMutation.mutate()}
-                  disabled={referenceMutation.isPending}
-                >
-                  {referenceMutation.isPending ? "Creating reference..." : "Create purchase reference"}
-                </Button>
-              )}
-              {referenceMutation.isError && (
-                <p role="alert" className="text-sm text-destructive">
-                  {referenceMutation.error instanceof Error
-                    ? referenceMutation.error.message
-                    : "Could not create a purchase reference."}
+              <div className="rounded-lg border border-primary/20 bg-background p-3">
+                <p className="text-sm text-muted-foreground">
+                  After Ko-fi emails your code, sign in and redeem it here.
                 </p>
-              )}
+                <Link href="/redeem">
+                  <Button variant="outline" className="mt-3 w-full">Redeem your Pro code</Button>
+                </Link>
+              </div>
             </section>
           ) : (
             <section className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground sm:p-5">
@@ -260,21 +166,12 @@ export default function Checkout() {
 
           <section className="space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5">
             <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Other Payment Methods
+              Manual Payment Methods
             </h2>
             {plan === "Pro" && (
-              <>
-                <p className="text-xs text-muted-foreground">
-                  Without a reference, use your SteamFamily account email for automatic activation. The other methods need manual activation.
-                </p>
-                <PaymentOption
-                  name="PayPal (no reference)"
-                  detail="Use your SteamFamily account email"
-                  href={proTerm.href}
-                  deliveryLabel="Auto by email"
-                  deliveryKind="automatic"
-                />
-              </>
+              <p className="text-xs text-muted-foreground">
+                These payment methods are delivered manually. For a Ko-fi redeem code, use PayPal or card above.
+              </p>
             )}
             {manualMethods.map((method) => (
               <PaymentOption key={method.name} {...method} />

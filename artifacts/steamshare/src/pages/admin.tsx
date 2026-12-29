@@ -24,6 +24,34 @@ import { Shield, Trash, Copy, Ban, CheckCircle, UserCheck, Flag, Coins, UserX, M
 import { MarkdownEditor } from "@/components/markdown-editor";
 import { Link } from "wouter";
 
+type RedeemCodeExport = { code: string; tier: string; days: number };
+
+function redeemCodePlanLabel(tier: string, days: number): string {
+  const duration = days === 90 ? "3 months" : days === 180 ? "6 months" : days === 365 ? "1 year" : `${days} days`;
+  return `${tier === "pro" ? "Pro" : "Premium"} - ${duration}`;
+}
+
+function downloadRedeemCodeTemplate({ code, tier, days }: RedeemCodeExport) {
+  const content = [
+    "Thanks For Your support",
+    "",
+    `plan: ${redeemCodePlanLabel(tier, days)}`,
+    "",
+    `key: ${code}`,
+    "",
+    "redeem here https://www.steamfamily.xyz/redeem",
+  ].join("\n");
+  const file = new Blob([content], { type: "text/plain;charset=utf-8" });
+  const downloadUrl = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = downloadUrl;
+  link.download = `steamfamily-${tier}-${days}d-${code}.txt`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 0);
+}
+
 // --- Dashboard ---
 async function fetchDashboard() {
   const res = await fetch("/api/admin/dashboard", { credentials: "include" });
@@ -2496,7 +2524,7 @@ function PremiumAdminTab() {
   const [codeGenTier, setCodeGenTier] = useState<"premium" | "pro">("premium");
   const [codeGenDays, setCodeGenDays] = useState(30);
   const [codeGenMaxUses, setCodeGenMaxUses] = useState(1);
-  const [generatedCode, setGeneratedCode] = useState<string | null>(null);
+  const [generatedCode, setGeneratedCode] = useState<RedeemCodeExport | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
 
   const { data: allUsers = [] } = useQuery({ queryKey: ["admin-users"], queryFn: fetchAdminUsers });
@@ -2588,7 +2616,7 @@ function PremiumAdminTab() {
       return res.json();
     },
     onSuccess: (data: any) => {
-      setGeneratedCode(data.code);
+      setGeneratedCode({ code: data.code, tier: data.tier, days: data.days });
       refetchCodes();
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
@@ -2899,7 +2927,7 @@ function PremiumAdminTab() {
         <h3 className="font-bold text-foreground text-base flex items-center gap-2">
           <Gift className="h-5 w-5 text-primary" /> Redeem Code Generator
         </h3>
-        <p className="text-sm text-muted-foreground">Generate single-use or multi-use codes to gift premium access to users.</p>
+        <p className="text-sm text-muted-foreground">Generate single-use or multi-use codes to gift premium access. Ko-fi Pro keys should be single-use Pro codes: 90 days (+450 points), 180 days (+950), or 365 days (+2,000).</p>
 
         <div className="flex flex-wrap gap-3 items-end">
           <div>
@@ -2923,12 +2951,20 @@ function PremiumAdminTab() {
         </div>
 
         {generatedCode && (
-          <div className="bg-primary/10 border border-primary/30 rounded-lg px-4 py-3 flex items-center gap-3">
-            <code className="font-mono text-primary font-bold text-lg tracking-widest flex-1">{generatedCode}</code>
+          <div className="bg-primary/10 border border-primary/30 rounded-lg px-4 py-3 flex flex-wrap items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <code className="font-mono text-primary font-bold text-lg tracking-widest">{generatedCode.code}</code>
+              <p className="mt-1 text-xs text-muted-foreground">plan: {redeemCodePlanLabel(generatedCode.tier, generatedCode.days)}</p>
+            </div>
+            <Button type="button" size="sm" variant="outline" onClick={() => downloadRedeemCodeTemplate(generatedCode)}>
+              Export TXT
+            </Button>
             <button
-              onClick={() => { navigator.clipboard.writeText(generatedCode); setCopiedCode(true); setTimeout(() => setCopiedCode(false), 2000); }}
+              type="button"
+              onClick={() => { navigator.clipboard.writeText(generatedCode.code); setCopiedCode(true); setTimeout(() => setCopiedCode(false), 2000); }}
               className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
               title="Copy code"
+              aria-label="Copy code"
             >
               {copiedCode ? <CheckCheck className="h-4 w-4 text-green-400" /> : <Copy className="h-4 w-4" />}
             </button>
@@ -2938,7 +2974,7 @@ function PremiumAdminTab() {
         {/* Codes list */}
         {(codes as any[]).length > 0 && (
           <div className="space-y-2">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Active Codes</p>
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Generated Codes</p>
             <div className="bg-muted/30 border border-border rounded-lg divide-y divide-border max-h-56 overflow-y-auto">
               {(codes as any[]).map((c: any) => (
                 <div key={c.id} className={`flex items-center gap-3 px-4 py-2.5 text-sm ${!c.is_active ? "opacity-40" : ""}`}>
@@ -2946,6 +2982,16 @@ function PremiumAdminTab() {
                   <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${c.tier === "pro" ? "bg-blue-500/20 text-blue-400" : "bg-yellow-500/20 text-yellow-400"}`}>{c.tier}</span>
                   <span className="text-xs text-muted-foreground">{c.days}d</span>
                   <span className="text-xs text-muted-foreground">{c.uses_count}/{c.max_uses}</span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => downloadRedeemCodeTemplate({ code: c.code, tier: c.tier, days: c.days })}
+                    aria-label={`Export ${c.code} as a text file`}
+                  >
+                    Export TXT
+                  </Button>
                   {c.is_active && (
                     <button onClick={() => deactivateCodeMutation.mutate(c.id)} className="text-destructive hover:text-destructive/80 transition-colors ml-1" title="Deactivate">
                       <X className="h-3.5 w-3.5" />

@@ -1601,6 +1601,85 @@ async function fetchSiteSettings() {
   return res.json() as Promise<{ contact: Record<string, string>; bannedWords: string[] }>;
 }
 
+function GlobalTwoFactorSection() {
+  const queryClient = useQueryClient();
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ["admin-two-factor"],
+    queryFn: async () => {
+      const response = await fetch("/api/site-settings/two-factor", { credentials: "include" });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.error || "Failed to load two-factor settings.");
+      }
+      return response.json() as Promise<{ enabled: boolean }>;
+    },
+  });
+
+  const updateSetting = useMutation({
+    mutationFn: async (enabled: boolean) => {
+      const response = await fetch("/api/site-settings/two-factor", {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled }),
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.error || "Failed to update two-factor settings.");
+      }
+      return response.json() as Promise<{ enabled: boolean }>;
+    },
+    onSuccess: (settings) => {
+      queryClient.setQueryData(["admin-two-factor"], settings);
+    },
+  });
+
+  return (
+    <section className="rounded-xl border border-border bg-card p-5 sm:p-6 space-y-4">
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex items-start gap-3">
+          {data?.enabled ? (
+            <Shield className="mt-0.5 h-5 w-5 shrink-0 text-green-500" />
+          ) : (
+            <ShieldOff className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
+          )}
+          <div>
+            <h3 className="font-semibold">Email two-factor authentication</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {data?.enabled
+                ? "Users with 2FA enabled receive email codes when signing in and deleting their account."
+                : "Email 2FA challenges are paused for sign-in and account deletion. Users’ individual preferences are preserved."}
+            </p>
+          </div>
+        </div>
+        {isLoading ? (
+          <span className="h-5 w-9 shrink-0 animate-pulse rounded-full bg-muted" />
+        ) : data ? (
+          <Switch
+            aria-label="Enable site-wide email two-factor authentication"
+            checked={data.enabled}
+            onCheckedChange={(enabled) => updateSetting.mutate(enabled)}
+            disabled={updateSetting.isPending || isError}
+          />
+        ) : null}
+      </div>
+
+      {isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {error instanceof Error ? error.message : "Failed to load two-factor settings."}
+        </p>
+      )}
+      {updateSetting.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {updateSetting.error instanceof Error
+            ? updateSetting.error.message
+            : "Failed to update two-factor settings."}
+        </p>
+      )}
+    </section>
+  );
+}
+
 export function SiteSettingsTab() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -1778,7 +1857,18 @@ export function SiteSettingsTab() {
   if (isLoading) return <div className="text-center py-8 text-muted-foreground">Loading...</div>;
 
   return (
-    <div className="space-y-8 max-w-2xl">
+    <Tabs defaultValue="contact" className="max-w-2xl">
+      <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto p-1">
+        <TabsTrigger className="shrink-0" value="contact">Contact</TabsTrigger>
+        <TabsTrigger className="shrink-0" value="filter">Word Filter</TabsTrigger>
+        <TabsTrigger className="shrink-0" value="rewards">Rewards</TabsTrigger>
+        <TabsTrigger className="shrink-0" value="ticker">Ticker</TabsTrigger>
+        <TabsTrigger className="shrink-0" value="ads">Ads</TabsTrigger>
+        <TabsTrigger className="shrink-0" value="email">Email</TabsTrigger>
+        <TabsTrigger className="shrink-0" value="security">Security</TabsTrigger>
+      </TabsList>
+
+      <TabsContent value="contact" forceMount className="mt-5 data-[state=inactive]:hidden">
       {/* Contact Info */}
       <div className="bg-card border border-border rounded-xl p-6">
         <div className="flex items-center gap-2 mb-5">
@@ -1829,6 +1919,9 @@ export function SiteSettingsTab() {
       </div>
 
 
+      </TabsContent>
+
+      <TabsContent value="filter" forceMount className="mt-5 data-[state=inactive]:hidden">
       {/* Word Filter */}
       <div className="bg-card border border-border rounded-xl p-6">
         <div className="flex items-center gap-2 mb-2">
@@ -1879,6 +1972,9 @@ export function SiteSettingsTab() {
         )}
       </div>
 
+      </TabsContent>
+
+      <TabsContent value="rewards" forceMount className="mt-5 data-[state=inactive]:hidden">
       {/* XP & Points Rewards */}
       <div className="bg-card border border-border rounded-xl p-6">
         <div className="flex items-center gap-2 mb-2">
@@ -1915,6 +2011,9 @@ export function SiteSettingsTab() {
         </Button>
       </div>
 
+      </TabsContent>
+
+      <TabsContent value="ticker" forceMount className="mt-5 data-[state=inactive]:hidden">
       {/* Ticker Bar */}
       <div className="bg-card border border-border rounded-xl p-6">
         <div className="flex items-center justify-between mb-2">
@@ -1977,12 +2076,22 @@ export function SiteSettingsTab() {
         </div>
       </div>
 
+      </TabsContent>
+
+      <TabsContent value="ads" forceMount className="mt-5 data-[state=inactive]:hidden">
       {/* Ads Management */}
       <AdsManagerSection />
+      </TabsContent>
 
+      <TabsContent value="email" forceMount className="mt-5 data-[state=inactive]:hidden">
       {/* Email (SMTP) Settings */}
       <SmtpSettingsSection />
-    </div>
+      </TabsContent>
+
+      <TabsContent value="security" forceMount className="mt-5 data-[state=inactive]:hidden">
+        <GlobalTwoFactorSection />
+      </TabsContent>
+    </Tabs>
   );
 }
 
@@ -2379,7 +2488,9 @@ function PremiumAdminTab() {
   const [contactUrlLoaded, setContactUrlLoaded] = useState(false);
   const [premiumPointsPrice, setPremiumPointsPrice] = useState<number>(500);
   const [premiumUsdCents, setPremiumUsdCents] = useState<number>(999);
-  const [proUsdCents, setProUsdCents] = useState<number>(1999);
+  const [pro3MonthUsdCents, setPro3MonthUsdCents] = useState<number>(299);
+  const [pro6MonthUsdCents, setPro6MonthUsdCents] = useState<number>(499);
+  const [pro12MonthUsdCents, setPro12MonthUsdCents] = useState<number>(799);
   const [premiumDiscountPercent, setPremiumDiscountPercent] = useState<number>(0);
   const premiumPricingInitialized = useState(false);
   const [codeGenTier, setCodeGenTier] = useState<"premium" | "pro">("premium");
@@ -2434,7 +2545,9 @@ function PremiumAdminTab() {
     premiumPricingInitialized[1](true);
     setPremiumPointsPrice(pricing.premiumPointsPrice ?? 500);
     setPremiumUsdCents(pricing.premiumUsdCents ?? 999);
-    setProUsdCents(pricing.proUsdCents ?? 1999);
+    setPro3MonthUsdCents(pricing.pro3MonthUsdCents ?? 299);
+    setPro6MonthUsdCents(pricing.pro6MonthUsdCents ?? 499);
+    setPro12MonthUsdCents(pricing.pro12MonthUsdCents ?? 799);
     setPremiumDiscountPercent(pricing.discountPercent ?? 0);
   }
 
@@ -2447,7 +2560,9 @@ function PremiumAdminTab() {
         body: JSON.stringify({
           premium_points_price: premiumPointsPrice,
           premium_usd_cents: premiumUsdCents,
-          pro_usd_cents: proUsdCents,
+          pro_3_month_usd_cents: pro3MonthUsdCents,
+          pro_6_month_usd_cents: pro6MonthUsdCents,
+          pro_12_month_usd_cents: pro12MonthUsdCents,
           premium_discount_percent: premiumDiscountPercent,
         }),
       });
@@ -2725,7 +2840,7 @@ function PremiumAdminTab() {
           <span className="text-yellow-400 font-bold text-xl">✨</span>
           <h3 className="font-bold text-foreground text-lg">Premium &amp; Pro Pricing</h3>
         </div>
-        <p className="text-sm text-muted-foreground mb-5">Set subscription prices. Set discount % &gt; 0 to show a red strikethrough on the original price.</p>
+        <p className="text-sm text-muted-foreground mb-5">Set the prices displayed on the site. Update the matching Ko-fi Shop product prices separately. Set discount % &gt; 0 to show a red strikethrough on the original price.</p>
         <div className="space-y-3">
           <div className="flex items-center gap-4 bg-muted/30 rounded-lg px-4 py-3 border border-border">
             <div className="flex-1 min-w-0">
@@ -2747,16 +2862,22 @@ function PremiumAdminTab() {
               <span className="text-xs font-bold text-primary w-7">¢</span>
             </div>
           </div>
-          <div className="flex items-center gap-4 bg-muted/30 rounded-lg px-4 py-3 border border-border">
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold">Pro — USD Price</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Cost in cents (e.g. 1999 = $19.99/mo)</p>
+          {[
+            { label: "Pro — 3 months", value: pro3MonthUsdCents, onChange: setPro3MonthUsdCents },
+            { label: "Pro — 6 months", value: pro6MonthUsdCents, onChange: setPro6MonthUsdCents },
+            { label: "Pro — 1 year", value: pro12MonthUsdCents, onChange: setPro12MonthUsdCents },
+          ].map((plan) => (
+            <div key={plan.label} className="flex items-center gap-4 bg-muted/30 rounded-lg px-4 py-3 border border-border">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold">{plan.label}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Price in cents</p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <Input type="number" min={0} value={plan.value} onChange={(e) => plan.onChange(Number(e.target.value))} className="w-24 h-9 text-center font-mono" />
+                <span className="text-xs font-bold text-primary w-7">¢</span>
+              </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <Input type="number" min={0} value={proUsdCents} onChange={(e) => setProUsdCents(Number(e.target.value))} className="w-24 h-9 text-center font-mono" />
-              <span className="text-xs font-bold text-primary w-7">¢</span>
-            </div>
-          </div>
+          ))}
           <div className="flex items-center gap-4 bg-muted/30 rounded-lg px-4 py-3 border border-border">
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold">Discount %</p>

@@ -38,7 +38,9 @@ router.get("/pricing", async (_req, res) => {
   res.json({
     premiumPointsPrice: settings.premium_points_price,
     premiumUsdCents: settings.premium_usd_cents,
-    proUsdCents: settings.pro_usd_cents,
+    pro3MonthUsdCents: settings.pro_3_month_usd_cents,
+    pro6MonthUsdCents: settings.pro_6_month_usd_cents,
+    pro12MonthUsdCents: settings.pro_12_month_usd_cents,
     discountPercent: settings.premium_discount_percent,
     basicColors: BASIC_COLORS,
     proContactUrl: urlRow?.value ?? "/messages",

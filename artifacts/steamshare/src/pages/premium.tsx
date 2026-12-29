@@ -8,12 +8,12 @@ import { useToast } from "@/hooks/use-toast";
 import { Coins, Crown, Star, Zap, Palette, Shield, ThumbsUp, MessageSquare, CheckCircle2, Gift, Award, Sparkles, CircleDot, Lock } from "lucide-react";
 import { Link } from "wouter";
 
-const PAYMENT_PAGE_URL = "https://premium.steamfamily.xyz/";
-
 interface Pricing {
   premiumPointsPrice: number;
   premiumUsdCents: number;
-  proUsdCents: number;
+  pro3MonthUsdCents: number;
+  pro6MonthUsdCents: number;
+  pro12MonthUsdCents: number;
   discountPercent: number;
   basicColors: string[];
   proContactUrl: string;
@@ -235,13 +235,24 @@ export default function Premium() {
             {/* Pricing */}
             <div className="space-y-2">
               {pricing ? (
-                <div className="flex items-center gap-2">
-                  <OriginalPrice cents={pricing.proUsdCents} />
-                  <span className="font-bold text-lg">{formatUsd(pricing.proUsdCents)}</span>
-                  <span className="text-xs font-semibold gold-text">/ year</span>
-                </div>
+                [
+                  { label: "3 months", cents: pricing.pro3MonthUsdCents, points: 450 },
+                  { label: "6 months", cents: pricing.pro6MonthUsdCents, points: 950 },
+                  { label: "1 year", cents: pricing.pro12MonthUsdCents, points: 2000 },
+                ].map((plan) => (
+                  <div key={plan.label} className="flex items-center justify-between gap-3 rounded-lg bg-muted/30 px-3 py-2">
+                    <span className="text-sm text-muted-foreground">{plan.label}</span>
+                    <span className="flex flex-col items-end">
+                      <span className="flex items-center gap-1">
+                        <OriginalPrice cents={plan.cents} />
+                        <span className="font-bold">{formatUsd(plan.cents)}</span>
+                      </span>
+                      <span className="text-xs text-muted-foreground">+ {plan.points} lifetime points</span>
+                    </span>
+                  </div>
+                ))
               ) : (
-                <div className="h-8 bg-secondary animate-pulse rounded" />
+                <div className="h-28 bg-secondary animate-pulse rounded" />
               )}
             </div>
 
@@ -251,7 +262,7 @@ export default function Premium() {
               <ul className="space-y-2">
                 <FeatureItem icon={<Award className="h-4 w-4 text-blue-400" />} text="8 badges to choose from + custom badge" />
                 <FeatureItem icon={<Sparkles className="h-4 w-4 text-purple-400" />} text={<span className="aurora-text">Animated name colors</span>} />
-                <FeatureItem icon={<Coins className="h-4 w-4 text-yellow-400" />} text="You get 1000 points" />
+                <FeatureItem icon={<Coins className="h-4 w-4 text-yellow-400" />} text="Earn 450 / 950 / 2,000 lifetime points depending on plan" />
                 <FeatureItem icon={<ThumbsUp className="h-4 w-4 text-blue-400" />} text="Bypass like restrictions" />
                 <FeatureItem icon={<MessageSquare className="h-4 w-4 text-blue-400" />} text="Bypass reply restrictions" />
                 <FeatureItem icon={<Lock className="h-4 w-4 text-blue-400" />} text="Access VIP content" />
@@ -261,21 +272,29 @@ export default function Premium() {
             {/* CTA */}
             <div className="mt-auto">
               {me ? (
-                tierActive === "pro" ? (
-                  <Button disabled className="w-full" variant="outline">Already Active</Button>
-                ) : (
-                  <a href={PAYMENT_PAGE_URL} target="_blank" rel="noopener noreferrer" className="block">
-                    <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold">
-                      Buy Pro
-                    </Button>
-                  </a>
-                )
+                <div className="space-y-2">
+                  {[
+                    { label: "3 months", term: "3-months", cents: pricing?.pro3MonthUsdCents },
+                    { label: "6 months", term: "6-months", cents: pricing?.pro6MonthUsdCents },
+                    { label: "1 year", term: "1-year", cents: pricing?.pro12MonthUsdCents },
+                  ].map((plan) => (
+                    <Link key={plan.term} href={`/checkout?plan=pro&term=${plan.term}`}>
+                      <Button className="w-full justify-between bg-blue-600 font-bold text-white hover:bg-blue-700">
+                        <span>Buy Pro — {plan.label}</span>
+                        <span>{plan.cents == null ? "..." : formatUsd(plan.cents)}</span>
+                      </Button>
+                    </Link>
+                  ))}
+                  <p className="pt-1 text-xs text-muted-foreground">
+                    Paste the one-time reference into your Ko-fi order message for automatic activation.
+                  </p>
+                </div>
               ) : (
-                <a href={PAYMENT_PAGE_URL} target="_blank" rel="noopener noreferrer" className="block">
-                  <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold">
-                    Choose Payment Method
+                <Link href="/login">
+                  <Button className="w-full bg-blue-600 font-bold text-white hover:bg-blue-700">
+                    Log in to buy Pro
                   </Button>
-                </a>
+                </Link>
               )}
             </div>
           </div>
@@ -302,7 +321,7 @@ export default function Premium() {
             Your badge and name color will appear next to your name on all account posts, comments, and your profile page.
           </p>
           <p className="text-sm text-muted-foreground">
-            Subscriptions are <strong className="text-foreground">yearly</strong> and must be renewed each year. If your subscription expires, your name color and badge will be hidden until you renew.
+            Your subscription stays active for the selected period. If it expires, your name color and badge will be hidden until you renew.
           </p>
         </div>
       </div>

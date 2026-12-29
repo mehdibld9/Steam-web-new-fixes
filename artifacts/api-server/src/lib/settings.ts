@@ -11,7 +11,9 @@ export const XP_DEFAULTS = {
   points_registration: 100,
   premium_points_price: 500,
   premium_usd_cents: 999,
-  pro_usd_cents: 1999,
+  pro_3_month_usd_cents: 299,
+  pro_6_month_usd_cents: 499,
+  pro_12_month_usd_cents: 799,
   premium_discount_percent: 0,
 } as const;
 

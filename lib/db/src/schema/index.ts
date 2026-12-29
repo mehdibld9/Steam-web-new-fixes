@@ -21,3 +21,4 @@ export * from "./ipBans";
 export * from "./accountClaims";
 export * from "./notifications";
 export * from "./kofiWebhookEvents";
+export * from "./kofiCheckoutReferences";

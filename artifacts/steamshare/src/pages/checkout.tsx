@@ -1,15 +1,17 @@
 import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ArrowUpRight, CreditCard, Wallet } from "lucide-react";
+import { useGetMe } from "@workspace/api-client-react";
+import { useMutation } from "@tanstack/react-query";
+import { useState } from "react";
+import { ArrowLeft, ArrowUpRight, Copy, CreditCard, Wallet } from "lucide-react";
 import { Link } from "wouter";
 
 const MANUAL_PAYMENT_URL = "https://linktr.ee/mehdibld";
-const KOFI_PRO_PRODUCT_URL = "https://ko-fi.com/s/5e3fa0fe88";
-
-const automaticMethods = [
-  { name: "PayPal", detail: "Continue with PayPal", href: KOFI_PRO_PRODUCT_URL },
-  { name: "Credit card", detail: "Continue with card", href: KOFI_PRO_PRODUCT_URL },
-];
+const KOFI_PRO_PRODUCTS = {
+  "3-months": { name: "3 months", productCode: "d203f0e0a8", href: "https://ko-fi.com/s/d203f0e0a8" },
+  "6-months": { name: "6 months", productCode: "ff42d9583f", href: "https://ko-fi.com/s/ff42d9583f" },
+  "1-year": { name: "1 year", productCode: "5e3fa0fe88", href: "https://ko-fi.com/s/5e3fa0fe88" },
+} as const;
 
 const manualMethods = [
   { name: "Crypto / USDT", detail: "USDT and other options", href: MANUAL_PAYMENT_URL },
@@ -95,8 +97,43 @@ function PaymentOption({
 }
 
 export default function Checkout() {
+  const { data: user } = useGetMe();
+  const [copyError, setCopyError] = useState("");
   const params = new URLSearchParams(window.location.search);
   const plan = params.get("plan") === "pro" ? "Pro" : "Premium";
+  const requestedTerm = params.get("term");
+  const proTerm = Object.entries(KOFI_PRO_PRODUCTS).find(([term]) => term === requestedTerm)?.[1]
+    ?? KOFI_PRO_PRODUCTS["1-year"];
+  const referenceMutation = useMutation({
+    mutationFn: async () => {
+      const response = await fetch("/api/kofi/purchase-reference", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productCode: proTerm.productCode }),
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.error || "Could not create a purchase reference.");
+      }
+      return response.json() as Promise<{ reference: string; expiresAt: string }>;
+    },
+  });
+  const automaticMethods = [
+    { name: "PayPal", detail: "Continue with PayPal", href: proTerm.href },
+    { name: "Credit card", detail: "Continue with card", href: proTerm.href },
+  ];
+
+  const copyReference = async () => {
+    const reference = referenceMutation.data?.reference;
+    if (!reference) return;
+    setCopyError("");
+    try {
+      await navigator.clipboard.writeText(reference);
+    } catch {
+      setCopyError("Copy failed. Select and copy the reference manually.");
+    }
+  };
 
   return (
     <Layout>
@@ -115,7 +152,7 @@ export default function Checkout() {
           </div>
           <h1 className="text-2xl font-black">Choose a payment method</h1>
           <p className="text-sm text-muted-foreground">
-            Selected plan: <strong className="text-foreground">{plan}</strong>. Choose a method to continue to the payment page.
+            Selected plan: <strong className="text-foreground">{plan}{plan === "Pro" ? ` — ${proTerm.name}` : ""}</strong>. Choose a method to continue to the payment page.
           </p>
         </header>
 
@@ -125,12 +162,69 @@ export default function Checkout() {
               <CreditCard className="h-4 w-4" />
               Automatic Pro payment
             </h2>
+            <ol className="list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
+              <li>Create a one-time reference below.</li>
+              <li>Copy it, open your Ko-fi product, and paste it into the order message.</li>
+              <li>Complete payment; the reference links Pro and points to your account automatically.</li>
+            </ol>
             <p className="text-xs text-muted-foreground">
-              For automatic activation, use the same email address as your SteamFamily account at Ko-fi.
+              The reference works even if your Ko-fi email differs from your SteamFamily email. Without it, use your SteamFamily account email.
             </p>
-            {automaticMethods.map((method) => (
-              <PaymentOption key={method.name} {...method} />
-            ))}
+            {!user ? (
+              <div className="rounded-lg border border-border bg-card p-4 text-sm">
+                <p className="mb-3 text-muted-foreground">Log in to create a purchase reference tied to your account.</p>
+                <Link href="/login">
+                  <Button className="w-full">Log in to continue</Button>
+                </Link>
+              </div>
+            ) : referenceMutation.data ? (
+              <div className="space-y-3 rounded-xl border border-primary/30 bg-card p-4">
+                <div>
+                  <p className="text-sm font-semibold">Paste this reference into the Ko-fi message field:</p>
+                  <div className="mt-2 flex items-center gap-2">
+                    <code className="min-w-0 flex-1 select-all break-all rounded bg-muted px-3 py-2 font-mono text-sm">
+                      {referenceMutation.data.reference}
+                    </code>
+                    <Button type="button" variant="outline" size="icon" aria-label="Copy purchase reference" onClick={copyReference}>
+                      <Copy className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  {copyError && <p role="alert" className="mt-2 text-xs text-destructive">{copyError}</p>}
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    It expires {new Date(referenceMutation.data.expiresAt).toLocaleString()} and can be used once.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="mt-2 px-0"
+                    onClick={() => referenceMutation.mutate()}
+                    disabled={referenceMutation.isPending}
+                  >
+                    {referenceMutation.isPending ? "Creating new reference..." : "Create a new reference"}
+                  </Button>
+                </div>
+                {automaticMethods.map((method) => (
+                  <PaymentOption key={method.name} {...method} />
+                ))}
+              </div>
+            ) : (
+              <Button
+                type="button"
+                className="w-full"
+                onClick={() => referenceMutation.mutate()}
+                disabled={referenceMutation.isPending}
+              >
+                {referenceMutation.isPending ? "Creating reference..." : "Create purchase reference"}
+              </Button>
+            )}
+            {referenceMutation.isError && (
+              <p role="alert" className="text-sm text-destructive">
+                {referenceMutation.error instanceof Error
+                  ? referenceMutation.error.message
+                  : "Could not create a purchase reference."}
+              </p>
+            )}
           </section>
         ) : (
           <p className="rounded-lg border border-border bg-card p-3 text-sm text-muted-foreground">
@@ -142,13 +236,18 @@ export default function Checkout() {
           <h2 className="border-t border-border pt-5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
             Other Payment Methods
           </h2>
+          {plan === "Pro" && (
+            <p className="text-xs text-muted-foreground">
+              Manual payments do not include the purchase reference and require manual activation.
+            </p>
+          )}
           {manualMethods.map((method) => (
             <PaymentOption key={method.name} {...method} />
           ))}
         </section>
 
         <p className="text-center text-xs text-muted-foreground">
-          Manual payments may require confirmation before your plan is activated. Ko-fi payments are processed automatically for Pro.
+          Manual payments require manual activation. Ko-fi activates Pro automatically when the purchase reference is included.
         </p>
         <div className="text-center">
           <Link href="/premium">

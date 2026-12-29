@@ -134,7 +134,7 @@ export default function Checkout() {
           </p>
         </header>
 
-        <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+        <div className="grid gap-4">
           {plan === "Pro" ? (
             <section className="space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5">
               <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">

@@ -1,4 +1,3 @@
-import { useRegister } from "@workspace/api-client-react";
 import { useLocation, Link } from "wouter";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -11,6 +10,7 @@ import { CheckCircle2, Eye, EyeOff, Zap, X, ShieldCheck, Mail } from "lucide-rea
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getGetMeQueryKey } from "@workspace/api-client-react";
+import { TurnstileWidget } from "@/components/turnstile-widget";
 
 function looksLikeUrl(value: string): boolean {
   return /(?:[a-z][a-z\d+.-]*:\/\/|www\.)|(?:^|\s)(?:(?:[\w-]+\.)+[a-z]{2,}|(?:\d{1,3}\.){3}\d{1,3}|localhost)(?::\d+)?(?:[/?#]|\s|[^\w-]|$)|[/?#]/i.test(value);
@@ -30,8 +30,8 @@ const formSchema = z.object({
 
 export default function Register() {
   const [, setLocation] = useLocation();
-  const registerUser = useRegister();
   const queryClient = useQueryClient();
+  const [registrationLoading, setRegistrationLoading] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [requiresVerification, setRequiresVerification] = useState(false);
@@ -40,6 +40,8 @@ export default function Register() {
   const [verificationLoading, setVerificationLoading] = useState(false);
   const [codeCooldown, setCodeCooldown] = useState(0);
   const [success, setSuccess] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const verificationInputRef = useRef<HTMLInputElement>(null);
 
   const { data: registrationSettings, isLoading: registrationSettingsLoading, isFetching: registrationSettingsFetching, isError: registrationSettingsError } = useQuery({
@@ -74,6 +76,32 @@ export default function Register() {
     setCodeCooldown(60);
   }
 
+  async function registerAccount(values: z.infer<typeof formSchema>) {
+    if (!turnstileToken) throw new Error("Complete the bot verification and try again.");
+    const token = turnstileToken;
+    setTurnstileToken("");
+    setTurnstileResetKey((current) => current + 1);
+    setRegistrationLoading(true);
+    try {
+      const response = await fetch("/api/auth/register", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: values.username,
+          email: values.email,
+          password: values.password,
+          turnstileToken: token,
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Failed to create account.");
+      return result;
+    } finally {
+      setRegistrationLoading(false);
+    }
+  }
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: { username: "", email: "", password: "", agreeTerms: false },
@@ -86,9 +114,7 @@ export default function Register() {
       return;
     }
     try {
-      const result = await registerUser.mutateAsync({
-        data: { username: values.username, email: values.email, password: values.password },
-      });
+      const result = await registerAccount(values);
       if ("requiresRegistrationTwoFactor" in result) {
         queryClient.setQueryData(["registration-settings"], {
           emailVerificationEnabled: true,
@@ -134,10 +160,7 @@ export default function Register() {
       return;
     }
     try {
-      const values = form.getValues();
-      const result = await registerUser.mutateAsync({
-        data: { username: values.username, email: values.email, password: values.password },
-      });
+      const result = await registerAccount(form.getValues());
       if (!("requiresRegistrationTwoFactor" in result)) {
         queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
         setSuccess(true);
@@ -276,8 +299,8 @@ export default function Register() {
                           maxLength={6}
                           className="h-12 flex-1 bg-secondary/40 border-border focus:border-primary/60 rounded-xl font-mono tracking-widest"
                         />
-                        <Button type="button" variant="outline" className="h-12 rounded-xl px-4" onClick={onGetCode} disabled={registerUser.isPending || verificationLoading || codeCooldown > 0}>
-                          {registerUser.isPending || verificationLoading
+                        <Button type="button" variant="outline" className="h-12 rounded-xl px-4" onClick={onGetCode} disabled={registrationLoading || verificationLoading || codeCooldown > 0 || (!requiresVerification && !turnstileToken)}>
+                          {registrationLoading || verificationLoading
                             ? "Sending…"
                             : codeCooldown > 0
                               ? `Wait ${codeCooldown}s`
@@ -361,13 +384,21 @@ export default function Register() {
                     )}
                   />
 
+                  {!requiresVerification && (
+                    <TurnstileWidget
+                      key={turnstileResetKey}
+                      action="register"
+                      onToken={setTurnstileToken}
+                    />
+                  )}
+
                   <Button
                     type="submit"
                     className="w-full h-12 font-bold rounded-xl text-base"
-                    disabled={registerUser.isPending || registrationSettingsLoading || registrationSettingsFetching || registrationSettingsError}
+                    disabled={registrationLoading || registrationSettingsLoading || registrationSettingsFetching || registrationSettingsError || (!requiresVerification && !turnstileToken)}
                     data-testid="button-register-submit"
                   >
-                    {registerUser.isPending
+                    {registrationLoading
                       ? "Creating account…"
                       : requiresVerification && emailVerificationEnabled
                         ? "Verify & Create Account"

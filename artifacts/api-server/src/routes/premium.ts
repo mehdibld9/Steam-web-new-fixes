@@ -3,6 +3,7 @@ import express from "express";
 import { db, usersTable, siteSettingsTable, premiumCodesTable } from "@workspace/db";
 import { eq, sql, and } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
+import { requireTurnstile } from "../middlewares/turnstile";
 import { getSetting, getAllXpSettings } from "../lib/settings";
 
 const router = express.Router();
@@ -269,7 +270,7 @@ router.delete("/codes/:id", requireAdmin, async (req, res) => {
 });
 
 // POST /premium/redeem — user redeem a code
-router.post("/redeem", requireAuth, async (req, res) => {
+router.post("/redeem", requireAuth, requireTurnstile("redeem"), async (req, res) => {
   const userId = req.session.userId!;
   const { code } = req.body as { code: string };
   if (!code || typeof code !== "string") { res.status(400).json({ error: "Code required" }); return; }

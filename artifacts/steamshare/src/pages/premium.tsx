@@ -4,15 +4,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { Coins, Crown, Star, Zap, Palette, Shield, ThumbsUp, MessageSquare, CheckCircle2, Gift, Award, Sparkles, CircleDot, Lock } from "lucide-react";
 import { Link } from "wouter";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel,
-  AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
-  AlertDialogHeader, AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 
 const PAYMENT_PAGE_URL = "https://premium.steamfamily.xyz/";
 
@@ -287,8 +281,18 @@ export default function Premium() {
           </div>
         </div>
 
-        {/* Redeem Code */}
-        <RedeemCodeBox me={me} status={status} onSuccess={() => { queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() }); refetchStatus(); }} />
+        <div className="flex flex-col items-center justify-between gap-4 rounded-xl border border-border bg-card p-5 sm:flex-row">
+          <div className="flex items-center gap-3">
+            <Gift className="h-6 w-6 text-primary" />
+            <div>
+              <h2 className="font-bold">Have a Premium or Pro code?</h2>
+              <p className="text-sm text-muted-foreground">Redeem your subscription code on its own page.</p>
+            </div>
+          </div>
+          <Link href="/redeem">
+            <Button variant="outline">Redeem a Code</Button>
+          </Link>
+        </div>
 
         {/* Feature comparison note */}
         <div className="bg-card border border-border rounded-xl p-5 space-y-3">
@@ -303,117 +307,6 @@ export default function Premium() {
         </div>
       </div>
     </Layout>
-  );
-}
-
-function RedeemCodeBox({ me, status, onSuccess }: { me: any; status: any; onSuccess: () => void }) {
-  const { toast } = useToast();
-  const [code, setCode] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [successMessage, setSuccessMessage] = useState("");
-
-  const doRedeem = async () => {
-    if (!code.trim()) return;
-    setLoading(true);
-    setSuccessMessage("");
-    try {
-      const res = await fetch("/api/premium/redeem", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: code.trim() }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Failed to redeem");
-      const message = data.message || "Your subscription has been activated successfully.";
-      setSuccessMessage(message);
-      toast({ title: "🎉 Code redeemed!", description: message });
-      setCode("");
-      onSuccess();
-    } catch (e: any) {
-      toast({ title: "Redeem failed", description: e.message, variant: "destructive" });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleRedeem = () => {
-    if (!code.trim()) return;
-    if (status?.isActive) {
-      setConfirmOpen(true);
-    } else {
-      doRedeem();
-    }
-  };
-
-  const currentTierLabel = status?.tier === "pro" ? "Pro" : "Premium";
-  const expiryLabel = status?.expiresAt ? new Date(status.expiresAt).toLocaleDateString() : "";
-
-  return (
-    <>
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Replace current subscription?</AlertDialogTitle>
-            <AlertDialogDescription>
-              You have an active <strong>{currentTierLabel}</strong> subscription
-              {expiryLabel ? ` (expires ${expiryLabel})` : ""}. Redeeming a new code will
-              replace your current subscription — any remaining days on a different tier will be
-              lost. Are you sure you want to continue?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { setConfirmOpen(false); doRedeem(); }}>
-              Yes, redeem anyway
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <div className="bg-card border border-border rounded-2xl p-6 space-y-4">
-        <div className="flex items-center gap-3">
-          <Gift className="h-6 w-6 text-primary" />
-          <div>
-            <h2 className="text-lg font-black">Redeem a Code</h2>
-            <p className="text-xs text-muted-foreground">Have a premium code? Enter it below to activate your subscription.</p>
-          </div>
-        </div>
-        {me ? (
-          <>
-            {successMessage && (
-              <div
-                role="status"
-                className="flex items-start gap-2 rounded-lg border border-green-500/30 bg-green-500/10 px-3 py-2 text-sm text-green-400"
-              >
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{successMessage}</span>
-              </div>
-            )}
-            <div className="flex gap-2">
-              <Input
-                placeholder="Enter code (e.g. XXXX-XXXX-XXXX)"
-                value={code}
-                onChange={(e) => {
-                  setCode(e.target.value.toUpperCase());
-                  setSuccessMessage("");
-                }}
-                className="font-mono tracking-widest flex-1"
-                onKeyDown={(e) => e.key === "Enter" && handleRedeem()}
-              />
-              <Button onClick={handleRedeem} disabled={loading || !code.trim()} className="shrink-0">
-                {loading ? "Redeeming..." : "Redeem"}
-              </Button>
-            </div>
-          </>
-        ) : (
-          <Link href="/login">
-            <Button variant="outline" className="w-full">Log in to redeem a code</Button>
-          </Link>
-        )}
-      </div>
-    </>
   );
 }
 

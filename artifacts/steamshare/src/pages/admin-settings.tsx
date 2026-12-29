@@ -4,12 +4,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useGetMe } from "@workspace/api-client-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ExternalLink, Shield, ShieldOff } from "lucide-react";
+import { ArrowLeft, Shield, ShieldOff } from "lucide-react";
 import { Link } from "wouter";
+import { SiteSettingsTab } from "./admin";
 
 const TWO_FACTOR_QUERY_KEY = ["admin-two-factor"];
-const REGISTRATION_VERIFICATION_QUERY_KEY = ["admin-registration-verification"];
-const FULL_ADMIN_PANEL_URL = "https://admin.steamfamily.xyz";
 
 export default function AdminSettings() {
   const { data: user, isLoading: userLoading } = useGetMe();
@@ -24,21 +23,6 @@ export default function AdminSettings() {
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
         throw new Error(error.error || "Failed to load two-factor settings.");
-      }
-      return response.json() as Promise<{ enabled: boolean }>;
-    },
-    enabled: !!user?.isAdmin,
-  });
-
-  const registrationVerificationQuery = useQuery({
-    queryKey: REGISTRATION_VERIFICATION_QUERY_KEY,
-    queryFn: async () => {
-      const response = await fetch("/api/site-settings/registration-verification", {
-        credentials: "include",
-      });
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({}));
-        throw new Error(error.error || "Failed to load registration verification settings.");
       }
       return response.json() as Promise<{ enabled: boolean }>;
     },
@@ -61,30 +45,6 @@ export default function AdminSettings() {
     },
     onSuccess: (settings) => {
       queryClient.setQueryData(TWO_FACTOR_QUERY_KEY, settings);
-    },
-  });
-
-  const updateRegistrationVerification = useMutation({
-    mutationFn: async (enabled: boolean) => {
-      const response = await fetch("/api/site-settings/smtp/registration-verification", {
-        method: "PUT",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled }),
-      });
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({}));
-        throw new Error(error.error || "Failed to update registration verification settings.");
-      }
-      return response.json() as Promise<{ register_email_verification_enabled: boolean }>;
-    },
-    onSuccess: (settings) => {
-      queryClient.setQueryData(REGISTRATION_VERIFICATION_QUERY_KEY, {
-        enabled: settings.register_email_verification_enabled,
-      });
-    },
-    onError: () => {
-      queryClient.invalidateQueries({ queryKey: REGISTRATION_VERIFICATION_QUERY_KEY });
     },
   });
 
@@ -129,10 +89,10 @@ export default function AdminSettings() {
         <div>
           <h1 className="text-2xl font-black flex items-center gap-2">
             <Shield className="h-6 w-6 text-primary" />
-            Admin Settings
+            Website Settings
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Manage the site-wide email two-factor authentication system.
+            Manage website behavior, contact details, rewards, email, ads, and security settings.
           </p>
         </div>
 
@@ -181,58 +141,7 @@ export default function AdminSettings() {
           )}
         </section>
 
-        <section className="rounded-xl border border-border bg-card p-5 sm:p-6 space-y-4">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h2 className="font-semibold">Registration email verification</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {registrationVerificationQuery.data?.enabled
-                  ? "New users must enter an email code before registration is complete."
-                  : "Disabled — new users can register immediately without an email code."}
-              </p>
-            </div>
-            {registrationVerificationQuery.isLoading ? (
-              <Skeleton className="h-5 w-9 shrink-0 rounded-full" />
-            ) : registrationVerificationQuery.data ? (
-              <Switch
-                aria-label="Require email verification during registration"
-                checked={registrationVerificationQuery.data.enabled}
-                onCheckedChange={(enabled) => updateRegistrationVerification.mutate(enabled)}
-                disabled={updateRegistrationVerification.isPending || registrationVerificationQuery.isError}
-              />
-            ) : null}
-          </div>
-
-          {registrationVerificationQuery.isError && (
-            <p role="alert" className="text-sm text-destructive">
-              {registrationVerificationQuery.error instanceof Error
-                ? registrationVerificationQuery.error.message
-                : "Failed to load registration verification settings."}
-            </p>
-          )}
-          {updateRegistrationVerification.isError && (
-            <p role="alert" className="text-sm text-destructive">
-              {updateRegistrationVerification.error instanceof Error
-                ? updateRegistrationVerification.error.message
-                : "Failed to update registration verification settings."}
-            </p>
-          )}
-        </section>
-
-        <a
-          href={FULL_ADMIN_PANEL_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center justify-between gap-4 rounded-xl border border-primary/30 bg-primary/5 p-5 text-primary hover:bg-primary/10 transition-colors"
-        >
-          <span>
-            <span className="block font-semibold">See full Admin Panel</span>
-            <span className="mt-1 block text-sm text-muted-foreground">
-              Open the full administration website.
-            </span>
-          </span>
-          <ExternalLink className="h-5 w-5 shrink-0" />
-        </a>
+        <SiteSettingsTab />
       </main>
     </Layout>
   );

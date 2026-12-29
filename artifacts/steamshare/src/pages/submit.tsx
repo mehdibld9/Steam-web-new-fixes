@@ -14,6 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { InfoIcon, CheckCircle2, XCircle, Loader2, Clock, HourglassIcon, ArrowLeft } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { MarkdownEditor } from "@/components/markdown-editor";
+import { TurnstileWidget } from "@/components/turnstile-widget";
 
 const formSchema = z.object({
   title: z.string().min(3).max(100),
@@ -48,6 +49,8 @@ export default function Submit() {
   const [verifyStatus, setVerifyStatus] = useState<VerifyStatus>("idle");
   const [verifyMessage, setVerifyMessage] = useState("");
   const [elapsed, setElapsed] = useState(0);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [dupStatus, setDupStatus] = useState<"idle" | "checking" | "exists" | "free">("idle");
   const dupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -167,6 +170,14 @@ export default function Submit() {
         return;
       }
 
+      if (!turnstileToken) {
+        setSubmitError("Complete the bot verification before publishing.");
+        return;
+      }
+
+      const captchaToken = turnstileToken;
+      setTurnstileToken("");
+      setTurnstileResetKey((current) => current + 1);
       const res = await createAccount.mutateAsync({
         data: {
           title: values.title,
@@ -175,6 +186,7 @@ export default function Submit() {
           pointsCost: hasSocialLink(values.description) ? 0 : values.pointsCost,
           steamUsername: values.steamUsername,
           steamPassword: values.steamPassword,
+          turnstileToken: captchaToken,
           unlockMethod: values.unlockMethod,
           isFamilyShare,
           vipOnly: values.unlockMethod === "vip",
@@ -197,7 +209,7 @@ export default function Submit() {
   }
 
   const hasCredentials = !!watchUsername && !!watchPassword;
-  const canSubmit = verifyStatus === "valid" && dupStatus !== "exists" && dupStatus !== "checking";
+  const canSubmit = verifyStatus === "valid" && dupStatus !== "exists" && dupStatus !== "checking" && !!turnstileToken;
 
   const verifyIcon = verifyStatus === "checking"
     ? <Loader2 className="h-4 w-4 animate-spin" />
@@ -550,17 +562,31 @@ export default function Submit() {
                   </div>
                 )}
 
+                <TurnstileWidget
+                  key={turnstileResetKey}
+                  action="publish"
+                  onToken={setTurnstileToken}
+                />
+
                 <Button
                   type="submit"
                   className="w-full font-bold h-12"
                   disabled={!canSubmit || createAccount.isPending}
-                  title={!canSubmit ? "You must verify the account first" : ""}
+                  title={
+                    verifyStatus !== "valid"
+                      ? "You must verify the account first"
+                      : !turnstileToken
+                        ? "Complete the bot verification before publishing"
+                        : ""
+                  }
                 >
                   {createAccount.isPending
                     ? (isFamilyShare ? "Submitting for Review..." : "Publishing...")
-                    : canSubmit
-                      ? (isFamilyShare ? "Submit for Admin Review" : "Publish Account")
-                      : "Verify Account First to Publish"}
+                    : verifyStatus !== "valid"
+                      ? "Verify Account First to Publish"
+                      : !turnstileToken
+                        ? "Complete Bot Check to Publish"
+                        : (isFamilyShare ? "Submit for Admin Review" : "Publish Account")}
                 </Button>
 
                 {!canSubmit && verifyStatus === "idle" && (

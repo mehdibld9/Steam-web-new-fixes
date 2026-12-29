@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Eye, EyeOff, Zap, X, ShieldCheck, Mail } from "lucide-react";
 import { useState, useRef } from "react";
+import { TurnstileWidget } from "@/components/turnstile-widget";
 
 const formSchema = z.object({
   username: z.string().min(3, "Username must be at least 3 characters"),
@@ -22,6 +23,8 @@ export default function Login() {
   const [success, setSuccess] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [isPending, setIsPending] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   // 2FA state
   const [requires2fa, setRequires2fa] = useState(false);
@@ -43,13 +46,20 @@ export default function Login() {
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setSubmitError("");
+    if (!turnstileToken) {
+      setSubmitError("Complete the bot verification and try again.");
+      return;
+    }
+    const token = turnstileToken;
+    setTurnstileToken("");
+    setTurnstileResetKey((current) => current + 1);
     setIsPending(true);
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(values),
+        body: JSON.stringify({ ...values, turnstileToken: token }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -340,10 +350,16 @@ export default function Login() {
                     )}
                   />
 
+                  <TurnstileWidget
+                    key={turnstileResetKey}
+                    action="login"
+                    onToken={setTurnstileToken}
+                  />
+
                   <Button
                     type="submit"
                     className="w-full h-12 font-bold rounded-xl text-base mt-2"
-                    disabled={isPending}
+                    disabled={isPending || !turnstileToken}
                     data-testid="button-login-submit"
                   >
                     {isPending ? "Signing in…" : "Sign in"}

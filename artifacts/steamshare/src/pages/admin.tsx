@@ -1601,7 +1601,7 @@ async function fetchSiteSettings() {
   return res.json() as Promise<{ contact: Record<string, string>; bannedWords: string[] }>;
 }
 
-function SiteSettingsTab() {
+export function SiteSettingsTab() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 

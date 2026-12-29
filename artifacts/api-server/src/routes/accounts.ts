@@ -4,6 +4,7 @@ import { db, accountsTable, usersTable, likesTable, accountVotesTable, commentsT
 import { eq, desc, asc, and, sql, inArray, isNull } from "drizzle-orm";
 import { CreateAccountBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, requireModOrAdmin } from "../middlewares/auth";
+import { requireTurnstile } from "../middlewares/turnstile";
 import { checkSteamCredentials } from "../lib/steamChecker";
 import { filterContent } from "../lib/contentFilter";
 import { getSetting } from "../lib/settings";
@@ -206,7 +207,7 @@ router.get("/check-credentials", requireAuth, async (req, res) => {
   res.json({ exists: !!existing });
 });
 
-router.post("/", requireAuth, async (req, res) => {
+router.post("/", requireAuth, requireTurnstile("publish"), async (req, res) => {
   const parsed = CreateAccountBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid input" });

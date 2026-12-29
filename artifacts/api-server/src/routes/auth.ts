@@ -11,6 +11,7 @@ import { db, usersTable, ipBansTable } from "@workspace/db";
 import { eq, or } from "drizzle-orm";
 import { RegisterBody, LoginBody } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/auth";
+import { requireTurnstile } from "../middlewares/turnstile";
 import {
   sendEmail,
   twoFactorEmailHtml,
@@ -59,7 +60,7 @@ router.get("/registration-settings", async (_req, res) => {
   });
 });
 
-router.post("/register", async (req, res) => {
+router.post("/register", requireTurnstile("register"), async (req, res) => {
   const parsed = RegisterBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid input" });
@@ -331,7 +332,7 @@ router.post("/resend-registration-code", async (req, res) => {
   res.json({ message: "Verification code sent." });
 });
 
-router.post("/login", async (req, res) => {
+router.post("/login", requireTurnstile("login"), async (req, res) => {
   const parsed = LoginBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid input" });

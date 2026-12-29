@@ -20,22 +20,37 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect, type ReactNode } from "react";
-import { Shield, ShieldOff, Trash, Copy, Ban, CheckCircle, UserCheck, Flag, Coins, UserX, Megaphone, Pin, PinOff, Plus, ShoppingBag, Package, Star, Settings, Mail, Phone, MapPin, ExternalLink, X, Hourglass, Check, XCircle, ChevronDown, ChevronUp, Eye, EyeOff, Zap, ArrowLeft, Users, LayoutDashboard, Pencil, Gift, CheckCheck } from "lucide-react";
+import { Shield, ShieldOff, Trash, Copy, Ban, CheckCircle, UserCheck, Flag, Coins, UserX, Megaphone, Pin, PinOff, Plus, ShoppingBag, Package, Star, Settings, Mail, Phone, MapPin, ExternalLink, X, Hourglass, Check, XCircle, ChevronDown, ChevronUp, Eye, EyeOff, Zap, ArrowLeft, Users, LayoutDashboard, Pencil, Gift } from "lucide-react";
 import { MarkdownEditor } from "@/components/markdown-editor";
 import { Link } from "wouter";
 
 type RedeemCodeExport = { code: string; tier: string; days: number };
+type RedeemCodeRecord = RedeemCodeExport & { id: number };
+type ProCodePreset = { days: 90 | 180 | 365; label: string; points: number };
+
+const PRO_CODE_PRESETS: ProCodePreset[] = [
+  { days: 90, label: "3 months", points: 450 },
+  { days: 180, label: "6 months", points: 950 },
+  { days: 365, label: "1 year", points: 2000 },
+];
 
 function redeemCodePlanLabel(tier: string, days: number): string {
   const duration = days === 90 ? "3 months" : days === 180 ? "6 months" : days === 365 ? "1 year" : `${days} days`;
   return `${tier === "pro" ? "Pro" : "Premium"} - ${duration}`;
 }
 
+function redeemCodePointAward(tier: string, days: number): number {
+  if (tier === "pro") return PRO_CODE_PRESETS.find((plan) => plan.days === days)?.points ?? 0;
+  return days === 365 ? 1000 : 0;
+}
+
 function downloadRedeemCodeTemplate({ code, tier, days }: RedeemCodeExport) {
+  const points = redeemCodePointAward(tier, days);
   const content = [
     "Thanks For Your support",
     "",
     `plan: ${redeemCodePlanLabel(tier, days)}`,
+    ...(points > 0 ? [`points: +${points}`] : []),
     "",
     `key: ${code}`,
     "",
@@ -1886,7 +1901,7 @@ export function SiteSettingsTab() {
 
   return (
     <Tabs defaultValue="contact" className="max-w-2xl">
-      <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto p-1">
+      <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 p-1">
         <TabsTrigger className="shrink-0" value="contact">Contact</TabsTrigger>
         <TabsTrigger className="shrink-0" value="filter">Word Filter</TabsTrigger>
         <TabsTrigger className="shrink-0" value="rewards">Rewards</TabsTrigger>
@@ -1894,7 +1909,7 @@ export function SiteSettingsTab() {
         <TabsTrigger className="shrink-0" value="ads">Ads</TabsTrigger>
         <TabsTrigger className="shrink-0" value="email">Email</TabsTrigger>
         <TabsTrigger className="shrink-0" value="security">Security</TabsTrigger>
-        <TabsTrigger className="shrink-0" value="premium-codes">Premium &amp; Keys</TabsTrigger>
+        <TabsTrigger className="shrink-0" value="premium-codes">Keys</TabsTrigger>
       </TabsList>
 
       <TabsContent value="contact" forceMount className="mt-5 data-[state=inactive]:hidden">
@@ -2122,7 +2137,7 @@ export function SiteSettingsTab() {
       </TabsContent>
 
       <TabsContent value="premium-codes" className="mt-5">
-        <PremiumAdminTab />
+        <RedeemCodeGenerator />
       </TabsContent>
     </Tabs>
   );
@@ -2526,11 +2541,6 @@ function PremiumAdminTab() {
   const [pro12MonthUsdCents, setPro12MonthUsdCents] = useState<number>(799);
   const [premiumDiscountPercent, setPremiumDiscountPercent] = useState<number>(0);
   const premiumPricingInitialized = useState(false);
-  const [codeGenTier, setCodeGenTier] = useState<"premium" | "pro">("premium");
-  const [codeGenDays, setCodeGenDays] = useState(30);
-  const [codeGenMaxUses, setCodeGenMaxUses] = useState(1);
-  const [generatedCode, setGeneratedCode] = useState<RedeemCodeExport | null>(null);
-  const [copiedCode, setCopiedCode] = useState(false);
 
   const { data: allUsers = [] } = useQuery({ queryKey: ["admin-users"], queryFn: fetchAdminUsers });
 
@@ -2556,15 +2566,6 @@ function PremiumAdminTab() {
     queryFn: async () => {
       const res = await fetch("/api/premium/pricing");
       if (!res.ok) return null;
-      return res.json();
-    },
-  });
-
-  const { data: codes = [], refetch: refetchCodes } = useQuery({
-    queryKey: ["admin-premium-codes"],
-    queryFn: async () => {
-      const res = await fetch("/api/premium/codes", { credentials: "include" });
-      if (!res.ok) return [];
       return res.json();
     },
   });
@@ -2606,34 +2607,6 @@ function PremiumAdminTab() {
       queryClient.invalidateQueries({ queryKey: ["premium-pricing-admin"] });
       toast({ title: "Premium pricing saved" });
     },
-    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
-  });
-
-  const generateCodeMutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch("/api/premium/generate-code", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tier: codeGenTier, days: codeGenDays, maxUses: codeGenMaxUses }),
-      });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || "Failed"); }
-      return res.json();
-    },
-    onSuccess: (data: any) => {
-      setGeneratedCode({ code: data.code, tier: data.tier, days: data.days });
-      refetchCodes();
-    },
-    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
-  });
-
-  const deactivateCodeMutation = useMutation({
-    mutationFn: async (id: number) => {
-      const res = await fetch(`/api/premium/codes/${id}`, { method: "DELETE", credentials: "include" });
-      if (!res.ok) throw new Error("Failed");
-      return res.json();
-    },
-    onSuccess: () => { refetchCodes(); toast({ title: "Code deactivated" }); },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
@@ -2927,87 +2900,149 @@ function PremiumAdminTab() {
         </Button>
       </div>
 
-      {/* Code Generator */}
-      <div className="bg-card border border-primary/20 rounded-xl p-6 space-y-5">
-        <h3 className="font-bold text-foreground text-base flex items-center gap-2">
-          <Gift className="h-5 w-5 text-primary" /> Redeem Code Generator
-        </h3>
-        <p className="text-sm text-muted-foreground">Generate single-use or multi-use codes to gift premium access. Ko-fi Pro keys should be single-use Pro codes: 90 days (+450 points), 180 days (+950), or 365 days (+2,000).</p>
+      <RedeemCodeGenerator />
+    </div>
+  );
+}
 
-        <div className="flex flex-wrap gap-3 items-end">
-          <div>
-            <p className="text-xs text-muted-foreground mb-1.5 font-medium">Tier</p>
-            <div className="flex gap-2">
-              <button onClick={() => setCodeGenTier("premium")} className={`px-3 py-1.5 rounded-lg border text-sm font-medium transition-colors ${codeGenTier === "premium" ? "border-yellow-500 bg-yellow-500/10 text-yellow-400" : "border-border text-muted-foreground hover:text-foreground"}`}>⭐ Premium</button>
-              <button onClick={() => setCodeGenTier("pro")} className={`px-3 py-1.5 rounded-lg border text-sm font-medium transition-colors ${codeGenTier === "pro" ? "border-blue-500 bg-blue-500/10 text-blue-400" : "border-border text-muted-foreground hover:text-foreground"}`}>💎 Pro</button>
-            </div>
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground mb-1.5 font-medium">Duration (days)</p>
-            <Input type="number" min={1} max={365} value={codeGenDays} onChange={(e) => setCodeGenDays(Math.max(1, Number(e.target.value)))} className="w-24 h-9 font-mono text-center" />
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground mb-1.5 font-medium">Max uses</p>
-            <Input type="number" min={1} max={1000} value={codeGenMaxUses} onChange={(e) => setCodeGenMaxUses(Math.max(1, Number(e.target.value)))} className="w-24 h-9 font-mono text-center" />
-          </div>
-          <Button onClick={() => generateCodeMutation.mutate()} disabled={generateCodeMutation.isPending} className="bg-primary hover:bg-primary/90">
-            {generateCodeMutation.isPending ? "Generating..." : "Generate Code"}
-          </Button>
+function RedeemCodeGenerator() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [selectedDays, setSelectedDays] = useState<ProCodePreset["days"]>(90);
+  const [generatedCode, setGeneratedCode] = useState<RedeemCodeExport | null>(null);
+
+  const {
+    data: codes = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: ["admin-premium-codes"],
+    queryFn: async () => {
+      const res = await fetch("/api/premium/codes", { credentials: "include" });
+      if (!res.ok) {
+        const error = await res.json().catch(() => ({}));
+        throw new Error(error.error || "Failed to load generated keys");
+      }
+      return res.json() as Promise<RedeemCodeRecord[]>;
+    },
+  });
+
+  const generateCodeMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/premium/generate-code", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tier: "pro", days: selectedDays, maxUses: 1 }),
+      });
+      if (!res.ok) {
+        const error = await res.json().catch(() => ({}));
+        throw new Error(error.error || "Failed to generate key");
+      }
+      return res.json() as Promise<RedeemCodeExport>;
+    },
+    onSuccess: async (code) => {
+      setGeneratedCode(code);
+      await queryClient.invalidateQueries({ queryKey: ["admin-premium-codes"] });
+    },
+    onError: (error: Error) => toast({ title: "Error", description: error.message, variant: "destructive" }),
+  });
+
+  return (
+    <div className="space-y-5">
+      <section className="rounded-xl border border-primary/20 bg-card p-5 sm:p-6">
+        <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
+          <Gift className="h-5 w-5 text-primary" />
+          Pro Key Generator
+        </h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Choose a single-use plan. Redeeming its key grants the listed points.
+        </p>
+
+        <div className="mt-5 grid gap-3 sm:grid-cols-3">
+          {PRO_CODE_PRESETS.map((plan) => (
+            <button
+              key={plan.days}
+              type="button"
+              aria-pressed={selectedDays === plan.days}
+              onClick={() => setSelectedDays(plan.days)}
+              className={`rounded-lg border p-4 text-left transition-colors ${
+                selectedDays === plan.days
+                  ? "border-primary bg-primary/10"
+                  : "border-border bg-muted/20 hover:border-primary/40"
+              }`}
+            >
+              <span className="block font-semibold text-foreground">{plan.label}</span>
+              <span className="mt-1 block text-sm font-bold text-primary">+{plan.points.toLocaleString()} pts</span>
+            </button>
+          ))}
         </div>
 
+        <Button
+          className="mt-5 w-full sm:w-auto"
+          onClick={() => generateCodeMutation.mutate()}
+          disabled={generateCodeMutation.isPending}
+        >
+          {generateCodeMutation.isPending ? "Generating..." : "Generate key"}
+        </Button>
+
         {generatedCode && (
-          <div className="bg-primary/10 border border-primary/30 rounded-lg px-4 py-3 flex flex-wrap items-center gap-3">
+          <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-primary/30 bg-primary/10 p-4">
             <div className="min-w-0 flex-1">
-              <code className="font-mono text-primary font-bold text-lg tracking-widest">{generatedCode.code}</code>
-              <p className="mt-1 text-xs text-muted-foreground">plan: {redeemCodePlanLabel(generatedCode.tier, generatedCode.days)}</p>
+              <code className="break-all font-mono text-lg font-bold tracking-wider text-primary">{generatedCode.code}</code>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {redeemCodePlanLabel(generatedCode.tier, generatedCode.days)} · +{redeemCodePointAward(generatedCode.tier, generatedCode.days).toLocaleString()} pts
+              </p>
             </div>
-            <Button type="button" size="sm" variant="outline" onClick={() => downloadRedeemCodeTemplate(generatedCode)}>
+            <Button type="button" variant="outline" onClick={() => downloadRedeemCodeTemplate(generatedCode)}>
               Export TXT
             </Button>
-            <button
-              type="button"
-              onClick={() => { navigator.clipboard.writeText(generatedCode.code); setCopiedCode(true); setTimeout(() => setCopiedCode(false), 2000); }}
-              className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
-              title="Copy code"
-              aria-label="Copy code"
-            >
-              {copiedCode ? <CheckCheck className="h-4 w-4 text-green-400" /> : <Copy className="h-4 w-4" />}
-            </button>
           </div>
         )}
+      </section>
 
-        {/* Codes list */}
-        {(codes as any[]).length > 0 && (
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Generated Codes</p>
-            <div className="bg-muted/30 border border-border rounded-lg divide-y divide-border max-h-56 overflow-y-auto">
-              {(codes as any[]).map((c: any) => (
-                <div key={c.id} className={`flex items-center gap-3 px-4 py-2.5 text-sm ${!c.is_active ? "opacity-40" : ""}`}>
-                  <code className="font-mono font-bold text-primary flex-1 text-xs">{c.code}</code>
-                  <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${c.tier === "pro" ? "bg-blue-500/20 text-blue-400" : "bg-yellow-500/20 text-yellow-400"}`}>{c.tier}</span>
-                  <span className="text-xs text-muted-foreground">{c.days}d</span>
-                  <span className="text-xs text-muted-foreground">{c.uses_count}/{c.max_uses}</span>
+      <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+        <h2 className="text-base font-bold text-foreground">Generated keys</h2>
+        {isLoading ? (
+          <p className="mt-3 text-sm text-muted-foreground">Loading keys...</p>
+        ) : isError ? (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <p className="text-sm text-destructive">Could not load generated keys.</p>
+            <Button type="button" variant="outline" size="sm" onClick={() => refetch()}>
+              Try again
+            </Button>
+          </div>
+        ) : codes.length === 0 ? (
+          <p className="mt-3 text-sm text-muted-foreground">No keys generated yet.</p>
+        ) : (
+          <div className="mt-3 divide-y divide-border rounded-lg border border-border">
+            {codes.map((code) => {
+              const points = redeemCodePointAward(code.tier, code.days);
+              return (
+                <div key={code.id} className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center">
+                  <div className="min-w-0 flex-1">
+                    <code className="break-all font-mono text-sm font-bold text-primary">{code.code}</code>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {redeemCodePlanLabel(code.tier, code.days)}
+                      {points > 0 ? ` · +${points.toLocaleString()} pts` : ""}
+                    </p>
+                  </div>
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="h-7 px-2 text-xs"
-                    onClick={() => downloadRedeemCodeTemplate({ code: c.code, tier: c.tier, days: c.days })}
-                    aria-label={`Export ${c.code} as a text file`}
+                    className="self-start sm:self-auto"
+                    onClick={() => downloadRedeemCodeTemplate(code)}
                   >
                     Export TXT
                   </Button>
-                  {c.is_active && (
-                    <button onClick={() => deactivateCodeMutation.mutate(c.id)} className="text-destructive hover:text-destructive/80 transition-colors ml-1" title="Deactivate">
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
                 </div>
-              ))}
-            </div>
+              );
+            })}
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }

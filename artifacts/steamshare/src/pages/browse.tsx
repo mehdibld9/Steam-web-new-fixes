@@ -12,6 +12,7 @@ import { Search, Filter, ArrowLeft, ChevronLeft, ChevronRight } from "lucide-rea
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Megaphone, Pin } from "lucide-react";
 import { buildPageList } from "@/lib/pagination";
+import { renderAnnouncementMarkdown } from "@/lib/announcement-markdown";
 
 const LIMIT = 20;
 
@@ -186,7 +187,13 @@ export default function Browse() {
                 <Megaphone className="h-3.5 w-3.5 text-primary mt-0.5 shrink-0" />
                 <div className="relative z-10 min-w-0">
                   <span className="font-bold text-sm text-foreground">{a.title}</span>
-                  <span className="text-muted-foreground text-sm"> — {a.description}</span>
+                  <span className="text-muted-foreground text-sm"> — </span>
+                  <span
+                    className="text-muted-foreground text-sm leading-relaxed"
+                    dangerouslySetInnerHTML={{
+                      __html: renderAnnouncementMarkdown(a.description),
+                    }}
+                  />
                 </div>
               </div>
             ))}

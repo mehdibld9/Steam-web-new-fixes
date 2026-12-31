@@ -53,6 +53,7 @@ export default function Submit() {
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [dupStatus, setDupStatus] = useState<"idle" | "checking" | "exists" | "free">("idle");
   const dupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const submitInProgressRef = useRef(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -155,6 +156,7 @@ export default function Submit() {
   };
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    if (submitInProgressRef.current) return;
     setSubmitError("");
 
     // Must be verified before posting
@@ -176,8 +178,8 @@ export default function Submit() {
       }
 
       const captchaToken = turnstileToken;
+      submitInProgressRef.current = true;
       setTurnstileToken("");
-      setTurnstileResetKey((current) => current + 1);
       const res = await createAccount.mutateAsync({
         data: {
           title: values.title,
@@ -205,6 +207,10 @@ export default function Submit() {
       setLocation(`/accounts/${res.id}`);
     } catch (e: any) {
       setSubmitError(e.message || "Submission failed. Please try again.");
+      setTurnstileToken("");
+      setTurnstileResetKey((current) => current + 1);
+    } finally {
+      submitInProgressRef.current = false;
     }
   }
 

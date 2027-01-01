@@ -30,6 +30,7 @@ export default function ForgotPassword() {
   const [resetError, setResetError] = useState("");
   const [emailPending, setEmailPending] = useState(false);
   const [resetPending, setResetPending] = useState(false);
+  const [resetEmail, setResetEmail] = useState("");
 
   const emailForm = useForm<z.infer<typeof emailSchema>>({
     resolver: zodResolver(emailSchema),
@@ -45,15 +46,20 @@ export default function ForgotPassword() {
     setEmailError("");
     setEmailPending(true);
     try {
-      await fetch("/api/auth/forgot-password", {
+      const res = await fetch("/api/auth/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: values.email }),
       });
+      if (!res.ok) {
+        const error = await res.json().catch(() => ({}));
+        throw new Error(error.error || "Could not send a reset code.");
+      }
+      setResetEmail(values.email.trim());
       // Always advance to code step regardless of whether email exists (security)
       setStep("code");
-    } catch {
-      setEmailError("Something went wrong. Please try again.");
+    } catch (error: any) {
+      setEmailError(error.message || "Something went wrong. Please try again.");
     } finally {
       setEmailPending(false);
     }
@@ -66,7 +72,7 @@ export default function ForgotPassword() {
       const res = await fetch("/api/auth/reset-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: values.code, newPassword: values.newPassword }),
+        body: JSON.stringify({ email: resetEmail, token: values.code, newPassword: values.newPassword }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));

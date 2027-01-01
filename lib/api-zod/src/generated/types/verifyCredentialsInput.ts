@@ -9,4 +9,5 @@
 export interface VerifyCredentialsInput {
   steamUsername: string;
   steamPassword: string;
+  turnstileToken: string;
 }

@@ -5,14 +5,38 @@ import { eq, desc, asc, and, sql, inArray, isNull } from "drizzle-orm";
 import { CreateAccountBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, requireModOrAdmin } from "../middlewares/auth";
 import { requireTurnstile } from "../middlewares/turnstile";
+import { getClientIp, persistentRateLimit } from "../middlewares/rateLimit";
 import { checkSteamCredentials } from "../lib/steamChecker";
 import { filterContent } from "../lib/contentFilter";
 import { getSetting } from "../lib/settings";
+import { createHmac } from "node:crypto";
 
 const router = express.Router();
 
 function hasSocialLink(description: string): boolean {
   return /(?:^|[^a-z0-9@_-])(?:https?:\/\/)?(?:[a-z0-9-]+\.)*(?:t\.me|telegram\.me|telegram\.dog|discord\.gg|discord(?:app)?\.com)(?::\d+)?(?:[/?#\s]|$)/i.test(description);
+}
+
+function submissionCredentialFingerprint(username: string, password: string): string {
+  const secret = process.env.SESSION_SECRET ?? "steamshare-dev-secret";
+  return createHmac("sha256", secret).update(`${username}\0${password}`).digest("hex");
+}
+
+function requireVerifiedSteamSubmission(req, res, next) {
+  const username = req.body?.steamUsername;
+  const password = req.body?.steamPassword;
+  const verification = req.session?.steamSubmissionVerification;
+  if (
+    typeof username !== "string" ||
+    typeof password !== "string" ||
+    !verification ||
+    verification.expiresAt <= Date.now() ||
+    verification.fingerprint !== submissionCredentialFingerprint(username, password)
+  ) {
+    res.status(403).json({ error: "Verify these Steam credentials before publishing." });
+    return;
+  }
+  next();
 }
 
 function addXp(userId: number, amount: number) {
@@ -25,19 +49,55 @@ function addXp(userId: number, amount: number) {
     .where(eq(usersTable.id, userId));
 }
 
-router.post("/verify-credentials", requireAuth, async (req, res) => {
+const steamVerifyIpLimit = persistentRateLimit({
+  name: "steam-verify-ip",
+  limit: 20,
+  windowMs: 60 * 60 * 1000,
+  identity: getClientIp,
+  message: "Too many Steam verification attempts. Please try again later.",
+});
+const steamVerifyUserLimit = persistentRateLimit({
+  name: "steam-verify-user",
+  limit: 5,
+  windowMs: 60 * 60 * 1000,
+  identity: (req) => String(req.session?.userId ?? ""),
+  message: "Too many Steam verification attempts. Please try again later.",
+});
+
+router.post("/verify-credentials", requireAuth, steamVerifyIpLimit, steamVerifyUserLimit, requireTurnstile("publish"), async (req, res) => {
   const { steamUsername, steamPassword } = req.body;
-  if (!steamUsername || !steamPassword) {
+  if (
+    typeof steamUsername !== "string" ||
+    !steamUsername.trim() ||
+    steamUsername.length > 256 ||
+    typeof steamPassword !== "string" ||
+    !steamPassword ||
+    steamPassword.length > 256
+  ) {
     res.status(400).json({ error: "steamUsername and steamPassword are required" });
     return;
   }
+
+  delete req.session.steamSubmissionVerification;
+  const [existing] = await db
+    .select({ id: accountsTable.id })
+    .from(accountsTable)
+    .where(and(eq(accountsTable.steamUsername, steamUsername.trim()), eq(accountsTable.steamPassword, steamPassword)))
+    .limit(1);
+
   const result = await checkSteamCredentials(steamUsername, steamPassword);
   // Detect 2FA: Steam says credentials are valid but 2FA blocks unattended login
   if (result.status === "valid" && result.message.includes("2FA")) {
-    res.json({ ...result, status: "2fa" });
+    res.json({ ...result, status: "2fa", exists: !!existing });
     return;
   }
-  res.json(result);
+  if (result.status === "valid" && !existing) {
+    req.session.steamSubmissionVerification = {
+      fingerprint: submissionCredentialFingerprint(steamUsername, steamPassword),
+      expiresAt: Date.now() + 10 * 60 * 1000,
+    };
+  }
+  res.json({ ...result, exists: !!existing });
 });
 
 router.get("/games", async (_req, res) => {
@@ -191,23 +251,15 @@ router.get("/", async (req, res) => {
   res.json({ accounts: result, total: Number(count), page, limit });
 });
 
-// GET /check-credentials?username=xxx&password=yyy — checks if the exact username+password combo is already listed
-router.get("/check-credentials", requireAuth, async (req, res) => {
-  const username = String(req.query.username ?? "").trim();
-  const password = String(req.query.password ?? "").trim();
-  if (!username || !password) {
-    res.json({ exists: false });
-    return;
-  }
-  const [existing] = await db
-    .select({ id: accountsTable.id })
-    .from(accountsTable)
-    .where(and(eq(accountsTable.steamUsername, username), eq(accountsTable.steamPassword, password)))
-    .limit(1);
-  res.json({ exists: !!existing });
+const accountUploadUserLimit = persistentRateLimit({
+  name: "account-upload-user",
+  limit: 10,
+  windowMs: 60 * 60 * 1000,
+  identity: (req) => String(req.session?.userId ?? ""),
+  message: "Too many uploads. Please wait before listing more accounts.",
 });
 
-router.post("/", requireAuth, requireTurnstile("publish"), async (req, res) => {
+router.post("/", requireAuth, accountUploadUserLimit, requireVerifiedSteamSubmission, async (req, res) => {
   const parsed = CreateAccountBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid input" });
@@ -259,6 +311,8 @@ router.post("/", requireAuth, requireTurnstile("publish"), async (req, res) => {
     .insert(accountsTable)
     .values({ userId, title: filteredTitle, description: filteredDescription, games, pointsCost: normalizedPointsCost, steamUsername, steamPassword, unlockMethod: safeUnlockMethod, status, isAvailable, customButtonEnabled, customButtonLabel, customButtonUrl, vipOnly })
     .returning();
+
+  delete req.session.steamSubmissionVerification;
 
   // Only award XP and points immediately for instantly published accounts
   if (!isFamilyShare) {
@@ -723,8 +777,23 @@ router.post("/:accountId/vote", requireAuth, async (req, res) => {
   }
 });
 
-// POST /accounts/:accountId/check — any logged-in user: trigger a live Steam credential check
-router.post("/:accountId/check", requireAuth, async (req, res) => {
+const liveSteamCheckIpLimit = persistentRateLimit({
+  name: "steam-live-check-ip",
+  limit: 20,
+  windowMs: 60 * 60 * 1000,
+  identity: getClientIp,
+  message: "Too many account checks. Please try again later.",
+});
+const liveSteamCheckUserLimit = persistentRateLimit({
+  name: "steam-live-check-user",
+  limit: 5,
+  windowMs: 60 * 60 * 1000,
+  identity: (req) => String(req.session?.userId ?? ""),
+  message: "Too many account checks. Please try again later.",
+});
+
+// POST /accounts/:accountId/check — authenticated users can trigger a limited live check
+router.post("/:accountId/check", requireAuth, liveSteamCheckIpLimit, liveSteamCheckUserLimit, async (req, res) => {
   const accountId = parseInt(req.params.accountId, 10);
   if (isNaN(accountId)) { res.status(400).json({ error: "Invalid account id" }); return; }
 

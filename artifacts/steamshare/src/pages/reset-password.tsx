@@ -11,7 +11,8 @@ import { ShieldCheck, CheckCircle2, ArrowLeft } from "lucide-react";
 import { useState } from "react";
 
 const formSchema = z.object({
-  token: z.string().min(10, "Please enter a valid reset token"),
+  email: z.string().email("Please enter the account email address"),
+  token: z.string().length(6, "Enter the 6-digit code from your email"),
   newPassword: z.string().min(6, "Password must be at least 6 characters"),
   confirmPassword: z.string().min(6),
 }).refine((d) => d.newPassword === d.confirmPassword, {
@@ -27,13 +28,15 @@ export default function ResetPassword() {
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
-    defaultValues: { token: "", newPassword: "", confirmPassword: "" },
+    defaultValues: { email: "", token: "", newPassword: "", confirmPassword: "" },
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setSubmitError("");
     try {
-      await resetPassword.mutateAsync({ data: { token: values.token, newPassword: values.newPassword } });
+      await resetPassword.mutateAsync({
+        data: { email: values.email, token: values.token, newPassword: values.newPassword },
+      });
       setSuccess(true);
     } catch (e: any) {
       setSubmitError(e.message || "Invalid or expired token. Please try again.");
@@ -75,12 +78,25 @@ export default function ResetPassword() {
                   )}
                   <FormField
                     control={form.control}
+                    name="email"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Account Email</FormLabel>
+                        <FormControl>
+                          <Input type="email" placeholder="you@example.com" autoComplete="email" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
                     name="token"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Reset Token</FormLabel>
+                        <FormLabel>6-Digit Reset Code</FormLabel>
                         <FormControl>
-                          <Input placeholder="Paste your token here..." className="font-mono text-sm" {...field} />
+                          <Input placeholder="123456" inputMode="numeric" maxLength={6} className="font-mono text-sm" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>

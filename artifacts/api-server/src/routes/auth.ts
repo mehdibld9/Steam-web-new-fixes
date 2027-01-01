@@ -11,6 +11,7 @@ import { db, usersTable, ipBansTable } from "@workspace/db";
 import { eq, or } from "drizzle-orm";
 import { RegisterBody, LoginBody } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/auth";
+import { getClientIp } from "../middlewares/rateLimit";
 import { requireTurnstile } from "../middlewares/turnstile";
 import {
   sendEmail,
@@ -34,12 +35,6 @@ function normalizePremiumVisuals(user: any) {
     badgeIconUrl: active ? user.badgeIconUrl : null,
     badgeIconLink: active ? user.badgeIconLink : null,
   };
-}
-
-function getClientIp(req: Parameters<typeof router.post>[1] extends (req: infer R, ...a: any[]) => any ? R : never): string {
-  const forwarded = (req as any).headers["x-forwarded-for"];
-  if (typeof forwarded === "string") return forwarded.split(",")[0].trim();
-  return (req as any).socket?.remoteAddress ?? "unknown";
 }
 
 const ALLOWED_EMAIL_DOMAINS = ["gmail.com", "outlook.com", "hotmail.com", "yahoo.com", "yahoo.fr", "yahoo.co.uk", "hotmail.fr", "hotmail.co.uk", "live.com", "msn.com"];
@@ -79,7 +74,7 @@ router.post("/register", requireTurnstile("register"), async (req, res) => {
     return;
   }
 
-  const ip = (req.headers["x-forwarded-for"] as string || req.socket?.remoteAddress || "unknown").split(",")[0].trim();
+  const ip = getClientIp(req);
 
   // Check if IP is banned
   const [ipBan] = await db.select().from(ipBansTable).where(eq(ipBansTable.ip, ip)).limit(1);
@@ -340,7 +335,7 @@ router.post("/login", requireTurnstile("login"), async (req, res) => {
   }
   const { username, password } = parsed.data;
 
-  const loginIpRaw = (req.headers["x-forwarded-for"] as string || req.socket?.remoteAddress || "unknown").split(",")[0].trim();
+  const loginIpRaw = getClientIp(req);
 
   // Check if IP is banned before even looking up the user
   const [loginIpBan] = await db.select().from(ipBansTable).where(eq(ipBansTable.ip, loginIpRaw)).limit(1);

@@ -6,10 +6,10 @@ import { fileURLToPath } from "node:url";
 import pinoHttp from "pino-http";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
-import rateLimit from "express-rate-limit";
 import { pool } from "@workspace/db";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { getClientIp, persistentRateLimit } from "./middlewares/rateLimit";
 
 const app = express();
 
@@ -39,9 +39,30 @@ app.use(
   }),
 );
 
+const defaultCorsOrigins = [
+  "https://steamfamily.xyz",
+  "https://www.steamfamily.xyz",
+  "https://admin.steamfamily.xyz",
+];
+const corsOrigins = new Set(
+  (process.env.CORS_ALLOWED_ORIGINS
+    ? process.env.CORS_ALLOWED_ORIGINS.split(",")
+    : defaultCorsOrigins)
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+);
+if (process.env.NODE_ENV !== "production") {
+  corsOrigins.add("http://localhost:5173");
+  corsOrigins.add("http://localhost:3000");
+}
+
+app.use((_req, res, next) => {
+  res.vary("Origin");
+  next();
+});
 app.use(
   cors({
-    origin: true,
+    origin: (origin, callback) => callback(null, !!origin && corsOrigins.has(origin)),
     credentials: true,
   }),
 );
@@ -77,38 +98,54 @@ app.use(
 );
 
 // Rate limiting — prevent brute-force and race-condition abuse on sensitive endpoints
-const redeemLimiter = rateLimit({
-  windowMs: 60 * 1000,       // 1 minute window
-  max: 5,                     // max 5 redemption attempts per minute per IP
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: "Too many requests, please try again later" },
+const redeemLimiter = persistentRateLimit({
+  name: "redeem-ip",
+  windowMs: 60 * 1000,
+  limit: 5,
+  identity: getClientIp,
+  message: "Too many requests, please try again later",
 });
 app.use("/api/ad-links", redeemLimiter);
 app.use("/api/premium/redeem", redeemLimiter);
 
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,  // 15 minute window
-  max: 20,                    // max 20 login/register attempts per 15 min per IP
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: "Too many attempts, please try again later" },
+const authLimiter = persistentRateLimit({
+  name: "auth-ip",
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  identity: getClientIp,
+  message: "Too many attempts, please try again later",
 });
 app.use("/api/auth/login", authLimiter);
 app.use("/api/auth/register", authLimiter);
 app.use("/api/auth/forgot-password", authLimiter);
+app.use(
+  "/api/auth/login",
+  persistentRateLimit({
+    name: "auth-login-account",
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    identity: (req) => String(req.body?.username ?? "").toLowerCase().trim().slice(0, 100),
+    skip: (req) => typeof req.body?.username !== "string" || !req.body.username.trim(),
+    message: "Too many login attempts for this account. Please try again later.",
+  }),
+);
 
 // Limit account uploads: max 10 new listings per IP per hour
 // Only applies to POST /api/accounts (exact) — not likes, comments, replies, etc.
-const uploadLimiter = rateLimit({
+const uploadLimiter = persistentRateLimit({
+  name: "account-upload-ip",
   windowMs: 60 * 60 * 1000,
-  max: 10,
-  skip: (req) => req.method !== "POST" || req.path !== "/",
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: "Too many uploads. Please wait before listing more accounts." },
+  limit: 10,
+  identity: getClientIp,
+  message: "Too many uploads. Please wait before listing more accounts.",
 });
-app.use("/api/accounts", uploadLimiter);
+app.use("/api/accounts", (req, res, next) => {
+  if (req.method !== "POST" || req.path !== "/") {
+    next();
+    return;
+  }
+  uploadLimiter(req, res, next);
+});
 
 app.use("/api", router);
 

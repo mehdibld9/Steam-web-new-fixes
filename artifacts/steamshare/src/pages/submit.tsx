@@ -52,7 +52,6 @@ export default function Submit() {
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [dupStatus, setDupStatus] = useState<"idle" | "checking" | "exists" | "free">("idle");
-  const dupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const submitInProgressRef = useRef(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -85,28 +84,12 @@ export default function Submit() {
     return () => clearInterval(t);
   }, [verifyStatus]);
 
-  // Debounced duplicate credentials check (username + password must both match)
   useEffect(() => {
-    if (dupTimerRef.current) clearTimeout(dupTimerRef.current);
-    if (!watchUsername || watchUsername.trim().length < 2 || !watchPassword || watchPassword.trim().length < 1) {
-      setDupStatus("idle");
-      return;
-    }
-    setDupStatus("checking");
-    dupTimerRef.current = setTimeout(async () => {
-      try {
-        const params = new URLSearchParams({
-          username: watchUsername.trim(),
-          password: watchPassword.trim(),
-        });
-        const res = await fetch(`/api/accounts/check-credentials?${params}`);
-        const data = await res.json();
-        setDupStatus(data.exists ? "exists" : "free");
-      } catch {
-        setDupStatus("idle");
-      }
-    }, 600);
-    return () => { if (dupTimerRef.current) clearTimeout(dupTimerRef.current); };
+    setVerifyStatus("idle");
+    setVerifyMessage("");
+    setDupStatus("idle");
+    setIsFamilyShare(false);
+    form.setValue("gamesList", "", { shouldValidate: true });
   }, [watchUsername, watchPassword]);
 
   if (!userLoading && !user) {
@@ -120,21 +103,35 @@ export default function Submit() {
       form.trigger(["steamUsername", "steamPassword"]);
       return;
     }
+    if (!turnstileToken) {
+      setSubmitError("Complete bot verification before checking the Steam account.");
+      return;
+    }
+    setSubmitError("");
     setVerifyStatus("checking");
     setVerifyMessage("");
+    setDupStatus("checking");
     // A new credential check must not retain games discovered for a previous account.
     form.setValue("gamesList", "", { shouldValidate: true });
     setIsFamilyShare(false);
+    const captchaToken = turnstileToken;
+    setTurnstileToken("");
+    setTurnstileResetKey((current) => current + 1);
     try {
       const result = await verifyCredentials.mutateAsync({
-        data: { steamUsername: values.steamUsername, steamPassword: values.steamPassword },
+        data: {
+          steamUsername: values.steamUsername,
+          steamPassword: values.steamPassword,
+          turnstileToken: captchaToken,
+        },
       });
-      setVerifyStatus(result.status as VerifyStatus);
+      setVerifyStatus(result.status);
       setVerifyMessage(result.message);
+      setDupStatus(result.exists ? "exists" : "free");
 
       if (result.status === "valid") {
         // Use the API's isFamilyShare flag — set by IFamilyGroupsService/GetFamilyGroupForUser
-        setIsFamilyShare(!!(result as any).isFamilyShare);
+        setIsFamilyShare(!!result.isFamilyShare);
 
         // Auto-fill games list if Steam returned owned games
         const hasGames = result.games && result.games.length > 0;
@@ -152,6 +149,7 @@ export default function Submit() {
     } catch (e: any) {
       setVerifyStatus("error");
       setVerifyMessage(e.message || "Could not reach Steam servers");
+      setDupStatus("idle");
     }
   };
 
@@ -172,14 +170,7 @@ export default function Submit() {
         return;
       }
 
-      if (!turnstileToken) {
-        setSubmitError("Complete the bot verification before publishing.");
-        return;
-      }
-
-      const captchaToken = turnstileToken;
       submitInProgressRef.current = true;
-      setTurnstileToken("");
       const res = await createAccount.mutateAsync({
         data: {
           title: values.title,
@@ -188,7 +179,6 @@ export default function Submit() {
           pointsCost: hasSocialLink(values.description) ? 0 : values.pointsCost,
           steamUsername: values.steamUsername,
           steamPassword: values.steamPassword,
-          turnstileToken: captchaToken,
           unlockMethod: values.unlockMethod,
           isFamilyShare,
           vipOnly: values.unlockMethod === "vip",
@@ -215,7 +205,7 @@ export default function Submit() {
   }
 
   const hasCredentials = !!watchUsername && !!watchPassword;
-  const canSubmit = verifyStatus === "valid" && dupStatus !== "exists" && dupStatus !== "checking" && !!turnstileToken;
+  const canSubmit = verifyStatus === "valid" && dupStatus !== "exists" && dupStatus !== "checking";
 
   const verifyIcon = verifyStatus === "checking"
     ? <Loader2 className="h-4 w-4 animate-spin" />
@@ -462,11 +452,16 @@ export default function Submit() {
 
                   {/* Verify Button + Status */}
                   <div className="space-y-2">
+                    <TurnstileWidget
+                      key={turnstileResetKey}
+                      action="publish"
+                      onToken={setTurnstileToken}
+                    />
                     <Button
                       type="button"
                       variant={verifyStatus === "valid" ? "outline" : "default"}
                       onClick={handleVerify}
-                      disabled={!hasCredentials || verifyStatus === "checking"}
+                      disabled={!hasCredentials || verifyStatus === "checking" || !turnstileToken}
                       className="gap-2 w-full"
                     >
                       {verifyIcon}
@@ -568,12 +563,6 @@ export default function Submit() {
                   </div>
                 )}
 
-                <TurnstileWidget
-                  key={turnstileResetKey}
-                  action="publish"
-                  onToken={setTurnstileToken}
-                />
-
                 <Button
                   type="submit"
                   className="w-full font-bold h-12"
@@ -581,8 +570,8 @@ export default function Submit() {
                   title={
                     verifyStatus !== "valid"
                       ? "You must verify the account first"
-                      : !turnstileToken
-                        ? "Complete the bot verification before publishing"
+                      : dupStatus === "exists"
+                        ? "These credentials are already listed"
                         : ""
                   }
                 >
@@ -590,8 +579,8 @@ export default function Submit() {
                     ? (isFamilyShare ? "Submitting for Review..." : "Publishing...")
                     : verifyStatus !== "valid"
                       ? "Verify Account First to Publish"
-                      : !turnstileToken
-                        ? "Complete Bot Check to Publish"
+                      : dupStatus === "exists"
+                        ? "Account Already Listed"
                         : (isFamilyShare ? "Submit for Admin Review" : "Publish Account")}
                 </Button>
 

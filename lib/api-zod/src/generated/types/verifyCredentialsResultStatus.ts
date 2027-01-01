@@ -12,6 +12,7 @@ export type VerifyCredentialsResultStatus = typeof VerifyCredentialsResultStatus
 export const VerifyCredentialsResultStatus = {
   valid: 'valid',
   invalid: 'invalid',
+  '2fa': '2fa',
   rate_limited: 'rate_limited',
   error: 'error',
 } as const;

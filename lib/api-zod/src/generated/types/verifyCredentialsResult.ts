@@ -10,6 +10,7 @@ import type { VerifyCredentialsResultStatus } from './verifyCredentialsResultSta
 export interface VerifyCredentialsResult {
   status: VerifyCredentialsResultStatus;
   message: string;
+  exists?: boolean;
   games?: string[];
   steamid?: string;
   isFamilyShare?: boolean;

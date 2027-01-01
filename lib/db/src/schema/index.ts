@@ -22,3 +22,4 @@ export * from "./accountClaims";
 export * from "./notifications";
 export * from "./kofiWebhookEvents";
 export * from "./kofiCheckoutReferences";
+export * from "./apiRateLimits";

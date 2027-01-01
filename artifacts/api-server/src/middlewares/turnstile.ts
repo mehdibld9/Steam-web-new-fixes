@@ -1,6 +1,7 @@
 // @ts-nocheck
 import type { Request, Response, NextFunction } from "express";
 import { logger } from "../lib/logger";
+import { getClientIp } from "./rateLimit";
 
 const VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
@@ -22,7 +23,7 @@ export function requireTurnstile(expectedAction: string) {
     const formData = new URLSearchParams({
       secret,
       response: token,
-      remoteip: req.ip,
+      remoteip: getClientIp(req),
     });
 
     try {

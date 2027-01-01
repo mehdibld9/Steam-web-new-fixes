@@ -1554,8 +1554,10 @@ components:
 
     ResetPasswordInput:
       type: object
-      required: [token, newPassword]
+      required: [email, token, newPassword]
       properties:
+        email:
+          type: string
         token:
           type: string
         newPassword:
@@ -1564,11 +1566,13 @@ components:
 
     VerifyCredentialsInput:
       type: object
-      required: [steamUsername, steamPassword]
+      required: [steamUsername, steamPassword, turnstileToken]
       properties:
         steamUsername:
           type: string
         steamPassword:
+          type: string
+        turnstileToken:
           type: string
 
     VerifyCredentialsResult:
@@ -1577,9 +1581,11 @@ components:
       properties:
         status:
           type: string
-          enum: [valid, invalid, rate_limited, error]
+          enum: [valid, invalid, 2fa, rate_limited, error]
         message:
           type: string
+        exists:
+          type: boolean
         games:
           type: array
           items:

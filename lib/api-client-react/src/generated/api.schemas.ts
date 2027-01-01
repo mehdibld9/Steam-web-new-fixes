@@ -286,6 +286,7 @@ export interface ForgotPasswordResult {
 }
 
 export interface ResetPasswordInput {
+  email: string;
   token: string;
   /** @minLength 6 */
   newPassword: string;
@@ -294,6 +295,7 @@ export interface ResetPasswordInput {
 export interface VerifyCredentialsInput {
   steamUsername: string;
   steamPassword: string;
+  turnstileToken: string;
 }
 
 export type VerifyCredentialsResultStatus = typeof VerifyCredentialsResultStatus[keyof typeof VerifyCredentialsResultStatus];
@@ -302,6 +304,7 @@ export type VerifyCredentialsResultStatus = typeof VerifyCredentialsResultStatus
 export const VerifyCredentialsResultStatus = {
   valid: 'valid',
   invalid: 'invalid',
+  '2fa': '2fa',
   rate_limited: 'rate_limited',
   error: 'error',
 } as const;
@@ -309,6 +312,7 @@ export const VerifyCredentialsResultStatus = {
 export interface VerifyCredentialsResult {
   status: VerifyCredentialsResultStatus;
   message: string;
+  exists?: boolean;
   games?: string[];
   steamid?: string;
   isFamilyShare?: boolean;
